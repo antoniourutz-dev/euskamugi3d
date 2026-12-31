@@ -8,7 +8,7 @@ Esta versión independiente parte del trabajo de [EuskaMugi](https://github.com/
 
 La raíz abre Vitoria-Gasteiz en directo. También se puede acceder a Bilbao y Donostia desde el selector de ciudades. El botón de estado muestra la antigüedad de la última lectura y permite solicitar una actualización. En las paradas, los controles de cámara alternan entre el andén y su entorno.
 
-- Solo se representan vehículos asociados a una observación reciente y válida del operador. La transición visual entre dos lecturas GPS usa el trazado y termina en la última coordenada real, sin avanzar más allá de ella; el punto GPS conserva la última medición. La red de Gasteiz descarta lecturas de más de 90 segundos. En las demás redes se admiten hasta 100 segundos y hasta 180 para SIRI.
+- Solo se representan vehículos asociados a una observación reciente y válida del operador. El vehículo avanza visualmente por el trazado a partir de la velocidad publicada o calculada entre dos lecturas reales; es una estimación acotada a 45 segundos y una distancia máxima. El punto GPS conserva la última medición. Los vehículos parados no se hacen avanzar. La red de Gasteiz descarta lecturas de más de 90 segundos. En las demás redes se admiten hasta 100 segundos y hasta 180 para SIRI.
 - Si falta la posición, se conservan los trazados, horarios y avisos disponibles. Un retraso de paso no crea un punto en el mapa.
 - Las personas, las fachadas y el mobiliario son ilustrativos. Las paradas de taxi y bicis son puntos de servicio.
 - La cobertura cambia según la línea y el operador. Los recursos de la aplicación se pueden guardar sin conexión. Las posiciones no se guardan en la caché.

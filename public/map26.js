@@ -171,7 +171,7 @@ export function chart({select,pick,chooseCity}){
   }
   if(followed)tracker.update(follow,followed);else tracker.reset();
   for(const [k,m] of moving)if(!keep.has(k)){floats.removeLayer(m);moving.delete(k)}
-  if(arr.some(v=>v.interpolated))motionFrame=requestAnimationFrame(renderVehicles);
+  if(arr.some(v=>v.animating))motionFrame=requestAnimationFrame(renderVehicles);
  }
  function stopDots(){
   if(!c||scene||$('land').hidden||!Number.isFinite(map.getZoom()))return;

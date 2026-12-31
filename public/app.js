@@ -201,7 +201,7 @@ function describe(item){
  if(item.signal)return item.signal.name;
  if(item.spot)return dir.get(item.spot)?.name||'';
  if(item.place){const p=mob.items.get(item.place);return p.name+' · '+mob.stats(p)}
- if(item.v)return lineLabel(item.v.t.k)+' · '+item.v.t.dest+' · '+(item.v.interpolated?'Entre lecturas GPS · ':'Posición publicada · ')+hms(local(item.v.stamp).time);
+ if(item.v)return lineLabel(item.v.t.k)+' · '+item.v.t.dest+' · '+(item.v.estimated?'Estimación desde GPS · ':'Posición publicada · ')+hms(local(item.v.stamp).time);
  return net.stops[item.sid]?.name||''
 }
 function saveLines29(){
@@ -592,7 +592,7 @@ function loop(time){
  if(moved||frameDirty||time-lastPaint>(cam.state.dist<900?15:38)){
    const onMap=display.vehicles?fleet:[];
 
-   const interpolating=fleet.some(v=>v.interpolated);
+   const interpolating=fleet.some(v=>v.animating);
     if(moved||frameDirty||interpolating||wasInterpolating||cam.state.dist<2000&&cam.three)cam.render(onMap,colors,moved||frameDirty,follow||!!pick?.sid,filter,mob.itinerary);
    if(moved||paintDirty)map.paint(filter,pick);
    wasInterpolating=interpolating;map.draw(onMap,occluded);locationDot.paint(cam,mob.here,innerWidth,innerHeight);paintDirty=frameDirty=false;lastPaint=time;

@@ -128,7 +128,7 @@ export function skyView(c,city,select){
   }
   const dt=Math.min(.05,(t-last)/1000);last=t;
   tracked=motion.sample(rawTracked);
-  const inMotion=tracked.some(v=>v.interpolated);
+  const inMotion=tracked.some(v=>v.animating);
   for(const v of tracked){
    if(v.raw.uid===follow&&!suspended){const {x,z}=chase(v);cam.move({x,z})}
   }
@@ -308,7 +308,7 @@ export function skyView(c,city,select){
 
    rawTracked=data.vehicles.filter(v=>net.paths[v.pi]).map(v=>{
     const pos=relative(v);
-    return {raw:v,uid:v.uid,stamp:v.stamp,provider:v.provider,pi:v.pi,...pos,d:v.d,yaw:along(net.paths[v.pi],v.d).yaw,gps:v.gps,t:{section:['metro_bilbao','euskotren'].includes(net.lines[v.k].operator)&&net.lines[v.k].mode==='rail',guideStop:v.d,op:net.lines[v.k].op,operator:net.lines[v.k].operator,mode:v.mode||net.lines[v.k].mode,k:v.k,label:v.k,path:net.paths[v.pi],dest:v.dest,uid:v.uid,g:v.gps?pos:null,livery:livery[v.op]}}
+    return {raw:v,uid:v.uid,stamp:v.stamp,provider:v.provider,gpsSpeed:v.gpsSpeed,gpsStopped:v.gpsStopped,waiting:v.waiting,mode:v.mode,pi:v.pi,...pos,d:v.d,yaw:along(net.paths[v.pi],v.d).yaw,gps:v.gps,t:{section:['metro_bilbao','euskotren'].includes(net.lines[v.k].operator)&&net.lines[v.k].mode==='rail',guideStop:v.d,op:net.lines[v.k].op,operator:net.lines[v.k].operator,mode:v.mode||net.lines[v.k].mode,k:v.k,label:v.k,path:net.paths[v.pi],dest:v.dest,uid:v.uid,g:v.gps?pos:null,livery:livery[v.op]}}
    });
    if(previous.vehicles!==data.vehicles)dirty=true;
    draw()

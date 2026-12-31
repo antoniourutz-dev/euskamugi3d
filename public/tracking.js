@@ -79,10 +79,10 @@ function delaySiri(s){
 }
 export function positions(op,payload,now=Date.now()/1000,modified){
  const map=new Map();
- function put(id,stamp,lat,lon,day,route,source,delay,published=false){
+ function put(id,stamp,lat,lon,day,route,source,delay,published=false,speed,status){
   if(!id||!fresh(stamp,now,source==='SIRI'?180:100)||!(lat>35&&lat<45&&lon>-10&&lon<5))return;
   const [x,z]=project(lon,lat);
-  map.set(id,{x,z,stamp,day,route,source,delay,published})
+  map.set(id,{x,z,stamp,day,route,source,delay,published,...(Number.isFinite(speed)?{speed}:{}),...(Number.isFinite(status)?{status}:{})})
  }
  if(op==='rail'){
   const t=Number(payload?.header?.timestamp),m=Number(modified);
@@ -95,7 +95,7 @@ export function positions(op,payload,now=Date.now()/1000,modified){
   for(const entry of payload.entity||[]){
    const v=entry.vehicle,p=v?.position;
    if(entry.isDeleted||!p)continue;
-   put(v.trip?.tripId,Number(v.timestamp)||stamp,p.latitude,p.longitude,v.trip?.startDate,null,'Renfe',undefined,!v.timestamp)
+   put(v.trip?.tripId,Number(v.timestamp)||stamp,p.latitude,p.longitude,v.trip?.startDate,null,'Renfe',undefined,!v.timestamp,p.speed,v.currentStatus==='STOPPED_AT'?1:undefined)
   }
  }else if(op==='siri'){
   for(const v of payload||[])put(v.id,parseSiriTime(v.at),v.lat,v.lon,v.day?.replaceAll('-',''),v.route,'SIRI',delaySiri(v.delay))
@@ -106,7 +106,7 @@ export function positions(op,payload,now=Date.now()/1000,modified){
   if(!fresh(time,now,180))return map;
   for(const item of payload.items||[]){
    const v=item.vehicle;
-   if(!item.deleted&&v?.pos)put(v.trip?.id,seconds(v.stamp)||time,v.pos.lat,v.pos.lon,v.trip?.date,v.trip?.route,'Moveuskadi')
+   if(!item.deleted&&v?.pos)put(v.trip?.id,seconds(v.stamp)||time,v.pos.lat,v.pos.lon,v.trip?.date,v.trip?.route,'Moveuskadi',undefined,false,v.pos.speed,v.status)
   }
  }
  return map
