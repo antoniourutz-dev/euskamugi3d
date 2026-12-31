@@ -1,3 +1,4 @@
+import {gpsMotion} from './gps-motion.js';
 import {cameraDistance,chase,viewAngle} from './bizi-tour.js';
 import {localGeometry} from './geometry27.js';
 import {atHome,homeView,urbanLayout,smallView} from './city-view.js';
@@ -77,6 +78,8 @@ export function skyView(c,city,select){
  });
  let net,reference,chart,colors={},enabled=new Set(),choice,frame={},W,H,dirty=true,wasMoving=false,raf,last=0,lightMinute;
  let resizePending=false;
+ const motion=gpsMotion();
+ let rawTracked=[],wasInterpolating=false;
  let follow,suspended=false,tracked=[],visibleKey='',frameTime=0;
  function network(source){
   net=regionNet(source,origin);
@@ -124,6 +127,8 @@ export function skyView(c,city,select){
    if(!chart&&!frame.journey){canvas.width=W;canvas.height=H}
   }
   const dt=Math.min(.05,(t-last)/1000);last=t;
+  tracked=motion.sample(rawTracked);
+  const inMotion=tracked.some(v=>v.interpolated);
   for(const v of tracked){
    if(v.raw.uid===follow&&!suspended){const {x,z}=chase(v);cam.move({x,z})}
   }
@@ -131,7 +136,7 @@ export function skyView(c,city,select){
   const moving=cam.animate(dt,!!follow&&!suspended),change=dirty||moving||wasMoving;
   wasMoving=moving;
   const close=cam.state.dist<2050;
-  if(change||close)cam.render(tracked,colors,change,!!follow&&!suspended,enabled,null);
+  if(change||close||inMotion||wasInterpolating)cam.render(tracked,colors,change,!!follow&&!suspended,enabled,null);
   if(frame.journey){
    trip.paint(frame.vehicles,W,H)
   }else if(chart&&frame.net){
@@ -147,8 +152,8 @@ export function skyView(c,city,select){
   }
   if(frame.pins)drawEndpoints(frame.pins);
   locationDot.paint(cam,myPosition,W,H);
-  dirty=false;frameTime=t;
-  if(moving||trip?.playing||close&&cam.state.dist<485)raf=requestAnimationFrame(loop)
+  dirty=false;frameTime=t;wasInterpolating=inMotion;
+  if(moving||inMotion||trip?.playing||close&&cam.state.dist<485)raf=requestAnimationFrame(loop)
  }
  function loop(t){
   const hz=trip?.playing||follow||cam.state.dist<950?30:cam.state.dist<2600?15:7;
@@ -285,7 +290,7 @@ export function skyView(c,city,select){
 
      const ctx=layer.getContext('2d');
      ctx.save();ctx.resetTransform();ctx.clearRect(0,0,layer.width,layer.height);ctx.restore();
-     tracked=[];follow=null;enabled=new Set();choice=null;visibleKey='';
+     tracked=[];rawTracked=[];motion.reset();follow=null;enabled=new Set();choice=null;visibleKey='';
     }
     trip??=tripOverlay(cam,canvas,origin);
     trip.set(data.journey);
@@ -293,17 +298,17 @@ export function skyView(c,city,select){
    }
    if(previous.journey){trip?.stop();trip=null;dirty=true}
    if(data.pins!==previous.pins||previous.mobility!==data.mobility)dirty=true;
-   if(data.net&&reference!==data.net)network(data.net);
-   if(!data.net){tracked=[];follow=null;return draw(true)}
+   if(data.net&&reference!==data.net){motion.reset();network(data.net)}
+   if(!data.net){tracked=[];rawTracked=[];motion.reset();follow=null;return draw(true)}
    if(follow!==data.follow){layout=urbanLayout(W,H);cam.move({...neutral,...layout.offset});suspended=false;follow=data.follow}
    const service=data.choice?.service;
    choice=service?{...data.choice,service:{...service,...relative(service)}}:data.choice;
    const key=JSON.stringify([data.enabled,choice]);
    if(key!==visibleKey){visibleKey=key;enabled=new Set(data.enabled);dirty=true}
 
-   tracked=data.vehicles.filter(v=>net.paths[v.pi]).map(v=>{
+   rawTracked=data.vehicles.filter(v=>net.paths[v.pi]).map(v=>{
     const pos=relative(v);
-    return {raw:v,...pos,d:v.d,yaw:along(net.paths[v.pi],v.d).yaw,gps:v.gps,t:{section:['metro_bilbao','euskotren'].includes(net.lines[v.k].operator)&&net.lines[v.k].mode==='rail',guideStop:v.d,op:net.lines[v.k].op,operator:net.lines[v.k].operator,mode:v.mode||net.lines[v.k].mode,k:v.k,label:v.k,path:net.paths[v.pi],dest:v.dest,uid:v.uid,g:v.gps?pos:null,livery:livery[v.op]}}
+    return {raw:v,uid:v.uid,stamp:v.stamp,provider:v.provider,pi:v.pi,...pos,d:v.d,yaw:along(net.paths[v.pi],v.d).yaw,gps:v.gps,t:{section:['metro_bilbao','euskotren'].includes(net.lines[v.k].operator)&&net.lines[v.k].mode==='rail',guideStop:v.d,op:net.lines[v.k].op,operator:net.lines[v.k].operator,mode:v.mode||net.lines[v.k].mode,k:v.k,label:v.k,path:net.paths[v.pi],dest:v.dest,uid:v.uid,g:v.gps?pos:null,livery:livery[v.op]}}
    });
    if(previous.vehicles!==data.vehicles)dirty=true;
    draw()

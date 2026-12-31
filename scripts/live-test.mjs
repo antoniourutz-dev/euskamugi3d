@@ -42,3 +42,25 @@ test('La entrada abre el mapa y las pantallas no ofrecen relojes artificiales ni
   assert.doesNotMatch(read(p),/streetTour\(|simulate\(|simTime|\.simulated|\.simulation|simulación por horario|\bnetScrub\b/i)
  }
 });
+
+import {gpsMotion} from '../public/gps-motion.js';
+const bend=[[0,0,0],[0,100,100],[100,100,200]];
+const pos=(stamp,x,z,d,more={})=>({...more,uid:'real',stamp,x,z,d,path:bend,gps:true});
+test('Movimiento visual solo entre dos observaciones, sobre la curva real, sin avanzar al futuro',()=>{
+ const m=gpsMotion({ttl:90,duration:20}),a=pos(100,0,20,20),b=pos(130,100,100,200);
+ assert.deepEqual(m.sample([a],100)[0].x,0);
+ const start=m.sample([b],130)[0];assert.equal(start.interpolated,true);assert.equal(start.stamp,130);assert.deepEqual([start.x,start.z],[0,20]);
+ const mid=m.sample([b],140)[0];assert.equal(mid.interpolated,true);assert.deepEqual([mid.x,mid.z],[10,100]);
+ const end=m.sample([b],150)[0];assert.deepEqual([end.x,end.z],[100,100]);assert.equal(end.interpolated,false);
+ assert.equal(m.sample([b],170)[0].x,100);assert.deepEqual([b.x,b.z,b.d],[100,100,200]);
+ assert.deepEqual(m.sample([b],221),[]);
+});
+test('Sin GPS, lecturas viejas, viajes nuevos y cambios de recorrido no generan posiciones artificiales',()=>{
+ const m=gpsMotion({ttl:90}),a=pos(100,0,20,20),b=pos(130,100,100,200);
+ m.sample([a],100);m.sample([b],130);
+ assert.equal(m.sample([a],131)[0].stamp,130);
+ assert.deepEqual(m.sample([{...b,gps:false}],132),[]);
+ assert.equal(m.sample([b],133)[0].interpolated,false);
+ const c=pos(140,0,5,5,{pi:2});assert.equal(m.sample([c],140)[0].interpolated,false);
+ assert.deepEqual(m.sample([pos(200,2,2,2)],145),[]);
+});
