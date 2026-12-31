@@ -50,7 +50,7 @@ export function local(sec=Date.now()/1000){
 }
 const fresh=(t,now,ttl=90)=>Number.isFinite(t)&&now-t<=ttl&&t<=now+30;
 function translatedText(msg){return msg?.list?.find(t=>t.lang?.startsWith('es'))?.text||msg?.list?.[0]?.text||''}
-export const feeds=['euskotren/trip_updates','tuvisa/trip_updates','tuvisa/vehicle_positions','euskotren/alerts','tuvisa/alerts','tuvisa/municipal/vehicle_positions','tuvisa/municipal/trip_updates'];
+export const feeds=['euskotren/trip_updates','euskotren/vehicle_positions','tuvisa/trip_updates','tuvisa/vehicle_positions','euskotren/alerts','tuvisa/alerts','tuvisa/municipal/vehicle_positions','tuvisa/municipal/trip_updates'];
 export async function download(previous={},onPosition){
   const data={};
   await Promise.all(feeds.map(async key=>{

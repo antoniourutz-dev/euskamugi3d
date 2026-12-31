@@ -1,3 +1,4 @@
+import {gpsMotion} from './gps-motion.js';
 import {fleetPortrait} from './bizi-fleet.js';
 import {liveStatus} from './live-status.js';
 import {cameraDistance,chase,viewAngle} from './bizi-tour.js';
@@ -200,7 +201,7 @@ function describe(item){
  if(item.signal)return item.signal.name;
  if(item.spot)return dir.get(item.spot)?.name||'';
  if(item.place){const p=mob.items.get(item.place);return p.name+' · '+mob.stats(p)}
- if(item.v)return lineLabel(item.v.t.k)+' · '+item.v.t.dest+' · '+'Posición publicada · '+hms(local(item.v.stamp).time);
+ if(item.v)return lineLabel(item.v.t.k)+' · '+item.v.t.dest+' · '+(item.v.interpolated?'Entre lecturas GPS · ':'Posición publicada · ')+hms(local(item.v.stamp).time);
  return net.stops[item.sid]?.name||''
 }
 function saveLines29(){
@@ -555,9 +556,11 @@ function refreshCalendar(realDay){
 }
 
 let lastFrame=0,lastPaint=0,lastCheck=0;
+const motion=gpsMotion({ttl:90});
+let wasInterpolating=false;
 function updatePositions(){
  const stamp=Date.now()/1000;
- allFleet=trips.filter(t=>t.g).map(t=>observedAt(t,stamp)).filter(Boolean);
+ allFleet=motion.sample(trips.filter(t=>t.g).map(t=>observedAt(t,stamp)).filter(Boolean),stamp);
  fleet=allFleet.filter(v=>filter.has(v.t.k))
 }
 function loop(time){
@@ -578,7 +581,7 @@ function loop(time){
  if(frameDirty){advisor.tick();if(pick?.advisor)renderPanel()}
  const second=now|0;
  if(second!==lastSecond||time-lastPaint>(cam.state.dist<900?15:38)||frameDirty){
-   if(frameDirty||second!==lastSecond)updatePositions();
+   updatePositions();
    if(second!==lastSecond){lastSecond=second;refreshSummary()}
    if(follow&&pick?.uid){
      const v=fleet.find(v=>v.t.uid===pick.uid);
@@ -589,9 +592,10 @@ function loop(time){
  if(moved||frameDirty||time-lastPaint>(cam.state.dist<900?15:38)){
    const onMap=display.vehicles?fleet:[];
 
-   if(moved||frameDirty||cam.state.dist<2000&&cam.three)cam.render(onMap,colors,moved||frameDirty,follow||!!pick?.sid,filter,mob.itinerary);
+   const interpolating=fleet.some(v=>v.interpolated);
+    if(moved||frameDirty||interpolating||wasInterpolating||cam.state.dist<2000&&cam.three)cam.render(onMap,colors,moved||frameDirty,follow||!!pick?.sid,filter,mob.itinerary);
    if(moved||paintDirty)map.paint(filter,pick);
-   map.draw(onMap,occluded);locationDot.paint(cam,mob.here,innerWidth,innerHeight);paintDirty=frameDirty=false;lastPaint=time;
+   wasInterpolating=interpolating;map.draw(onMap,occluded);locationDot.paint(cam,mob.here,innerWidth,innerHeight);paintDirty=frameDirty=false;lastPaint=time;
  }
  requestAnimationFrame(loop)
 }

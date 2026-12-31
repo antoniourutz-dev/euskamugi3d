@@ -7,6 +7,7 @@ const cityBase='https://www.vitoria-gasteiz.org/';
 const regionalFiles={
  'bilbobus/municipal/positions':'https://www.bilbao.eus/opendata/datos/bilbobus-gtfs-rt',
  'bilbobus/ctb/positions':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/bilbobus-vehicle-positions.pb',
+ 'euskotren/positions':BASE+'euskotren/gtfsrt_euskotren_vehicle_positions.pb',
  'tuvisa/municipal/vehicle_positions':cityBase+'we001/http/vgTransit/realTime/vehiclePositions.pb',
  'tuvisa/municipal/trip_updates':cityBase+'we001/http/vgTransit/realTime/tripUpdates.pb',
  'la_union/gtfs':BASE+'la_union/gtfs_la_union.zip',

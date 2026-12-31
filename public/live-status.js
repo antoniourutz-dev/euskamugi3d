@@ -25,7 +25,7 @@ export function liveStatus(refresh){
   if(text===last)return;
   last=text;control.dataset.state=state;
   caption.textContent=label;reading.textContent=subtitle;
-  control.title=hidden?'Volver a mostrar vehículos':label+' · '+(n?'Lectura más reciente hace '+age+' s. ':'')+'Actualizar posiciones';
+  control.title=hidden?'Volver a mostrar vehículos':label+' · '+(n?'Lectura más reciente hace '+age+' s. ':'')+'Movimiento suavizado entre coordenadas GPS recibidas. Actualizar posiciones';
   control.setAttribute('aria-label',control.title)
  }
 }

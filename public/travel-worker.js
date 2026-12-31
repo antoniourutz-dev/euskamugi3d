@@ -73,7 +73,7 @@ function requests(ops,needGps){
   if(op==='vg'){
    for(const name of ['tuvisa','tuvisa/municipal','euskotren'])paths.add(name+'/trip_updates');
    for(const name of ['tuvisa','euskotren'])paths.add(name+'/alerts');
-   if(needGps){paths.add('tuvisa/vehicle_positions');paths.add('tuvisa/municipal/vehicle_positions')}
+   if(needGps){paths.add('euskotren/vehicle_positions');paths.add('tuvisa/vehicle_positions');paths.add('tuvisa/municipal/vehicle_positions')}
   }else if(op==='rail'){paths.add('rail/live');paths.add('rail/positions')}
   else if(commuter(op)){paths.add('cercanias/live');paths.add('cercanias/positions')}
   else if(Object.hasOwn(timetableOps,op)){
@@ -89,7 +89,7 @@ function requests(ops,needGps){
    if(!['bilbobus','arrasate'].includes(op))paths.add(op+'/trip_updates');
    if(!['bilbobus','metro_bilbao'].includes(op))paths.add(op+'/alerts');
    if(op==='alavabus')paths.add('alavabus/siri');
-   if(op!=='euskotren')paths.add(op+'/positions')
+   paths.add(op+'/positions')
   }
  }
  return [...paths]

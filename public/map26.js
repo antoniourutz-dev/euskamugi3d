@@ -1,3 +1,4 @@
+import {gpsMotion} from './gps-motion.js';
 import {isPublished} from './live-status.js';
 import {miniature} from './bizi-fleet.js';
 import {positionLayer,positionZoom,locationPreview,imprecise} from './map-position.js';
@@ -38,6 +39,7 @@ export function chart({select,pick,chooseCity}){
  });
  const route=L.layerGroup().addTo(map),markers=L.layerGroup().addTo(map),floats=L.layerGroup().addTo(map),moving=new Map();
  let offset={ox:0,oy:0};
+ const motion=gpsMotion();let motionFrame=0,motionRows=[],motionFollow;
  // A hidden Leaflet pane can retain the dimensions from before a phone rotation.
  // Measure the visible element before computing offsets, even on the first setView.
  function layout2D(){
@@ -60,7 +62,7 @@ export function chart({select,pick,chooseCity}){
   map.fitBounds(points.map(ll),{maxZoom:zoom,paddingTopLeft:[overview?60:34+left,m],paddingBottomRight:[overview?62:46,h>240?39:28],animate:false})
  }
  function clear(){
-  tracker.reset();route.clearLayers();markers.clearLayers();floats.clearLayers();moving.clear();map.closePopup();all=null;view=null
+  motion.reset();cancelAnimationFrame(motionFrame);motionFrame=0;motionRows=[];tracker.reset();route.clearLayers();markers.clearLayers();floats.clearLayers();moving.clear();map.closePopup();all=null;view=null
  }
  function showPins(a,b){
   clear();
@@ -140,6 +142,13 @@ export function chart({select,pick,chooseCity}){
  function vehicles(arr,follow){
   arr=arr.filter(v=>isPublished(v));
   if(trip&&frame.journey===trip&&!$('sky').hidden){frame={...frame,vehicles:arr};scene?.paint(frame);return}
+  motionRows=arr;motionFollow=follow;cancelAnimationFrame(motionFrame);motionFrame=0;
+  renderVehicles();
+ }
+ function renderVehicles(){
+  motionFrame=0;
+  if(scene||$('land').hidden)return;
+  const arr=motion.sample(motionRows.map(v=>({...v,path:frame.net?.paths?.[v.pi]}))),follow=motionFollow;
   const keep=new Set();
   let followed=null;
   for(const v of arr){
@@ -162,6 +171,7 @@ export function chart({select,pick,chooseCity}){
   }
   if(followed)tracker.update(follow,followed);else tracker.reset();
   for(const [k,m] of moving)if(!keep.has(k)){floats.removeLayer(m);moving.delete(k)}
+  if(arr.some(v=>v.interpolated))motionFrame=requestAnimationFrame(renderVehicles);
  }
  function stopDots(){
   if(!c||scene||$('land').hidden||!Number.isFinite(map.getZoom()))return;
