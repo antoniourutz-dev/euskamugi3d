@@ -213,7 +213,10 @@ export function cartography(cam,city,net,mob,custom=null){
     circle(ui,x,y,r+5,c+'42');circle(ui,x,y,r+1.3,'#0b172a');
     ui.setLineDash([3.5,2]);
     circle(ui,x,y,r,c,'#fff',1.8);ui.setLineDash([]);
-    if(custom&&!v.gps)circle(ui,x,y,2.4,'#ffb238','#112335',1);
+    if(v.forecast){
+      circle(ui,x,y,r+3,'#f9bf4c44','#a25b12',1.8);
+      circle(ui,x,y,4,'#f7b347','#112335',1.4);
+    }else if(custom&&!v.gps)circle(ui,x,y,2.4,'#ffb238','#112335',1);
     if(v.gps){
       const fix=cam.project(v.t.g.x,v.t.g.z,1);
       const offset=Math.hypot(fix.x-x,fix.y-y);
@@ -263,7 +266,7 @@ export function cartography(cam,city,net,mob,custom=null){
   for(let {x,y,key,v} of first.concat(rest)){
     let k=v.t.k,c=colors[k],chosen=selected?.uid===key;
     if(!chosen&&(used>=budget.total||(counts.get(k)||0)>=budget.perLine||dim&&k!==selected.k))continue;
-    const tag=lineLabel(k),small=compact&&!chosen;
+    const tag=lineLabel(k)+(v.forecast?' · Est.':''),small=compact&&!chosen;
     const portrait=!close||cam.ppm<3.7;
     const height=portrait?(small?29:34):24,fs=small?11.5:12.5;
     ui.font=font(800,fs);
@@ -286,9 +289,9 @@ export function cartography(cam,city,net,mob,custom=null){
     boxes.push([left-3,top-3,ww+6,height+6]);
     ui.lineWidth=2;ui.strokeStyle=c;ui.beginPath();ui.moveTo(x+dx*6/Math.hypot(dx,dy),y+dy*6/Math.hypot(dx,dy));ui.lineTo(cx,cy);ui.stroke();
     ui.shadowBlur=6;ui.shadowColor='#10344764';ui.shadowOffsetY=3;
-    fillBox(ui,left-1.6,top-1.6,ww+3.2,height+3.2,11,chosen?'#f89d22':'#164457');
+    fillBox(ui,left-1.6,top-1.6,ww+3.2,height+3.2,11,v.forecast?'#a95d16':chosen?'#f89d22':'#164457');
     ui.shadowBlur=ui.shadowOffsetY=0;
-    fillBox(ui,left,top,ww,height,10,'#fffefa');
+    fillBox(ui,left,top,ww,height,10,v.forecast?'#fff1c8':'#fffefa');
     const a=portrait?(small?34:42):0;
     if(portrait)ui.drawImage(miniature(v.t),left+.5,cy-(a+7)*.357,a+7,(a+7)*.714);
     fillBox(ui,left+a+3,top+3,ww-a-6,height-6,7,c);

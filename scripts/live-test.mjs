@@ -84,3 +84,22 @@ test('Una lectura sin velocidad no avanza hasta recibir otra; parada publicada f
  assert.equal(m.sample([stopped],140)[0].z,260);assert.equal(m.sample([stopped],150)[0].z,260);
  assert.deepEqual(m.sample([{...stopped,gps:false}],151),[]);
 });
+
+import {forecastTramAt, local} from '../public/realtime.js';
+import {isForecast} from '../public/live-status.js';
+test('Los tranvías con previsión oficial vigente aparecen estimados y nunca como GPS',()=>{
+ const clock=local(stamp).time,day=local(stamp).day;
+ const tram={...trip,id:'tram1',k:'TG1',date:day,points:[['a',0,1],['b',900,2]],at:[clock-60,clock-60,clock+60,clock+70],times:[clock-65,clock-65,clock+55,clock+65],deltas:[5,5,5,5],reported:true};
+ const update={feedKey:'euskotren/trip_updates',line:'TG1',stamp:stamp-20,trip:{id:'tram1',date:day,route:'tram-route',rel:0},stops:[{seq:2,a:{delay:5}}]};
+ const ix=u=>({updates:new Map([['tram1',u]])});
+ const a=forecastTramAt(tram,ix(update),stamp),b=forecastTramAt(tram,ix(update),stamp+5);
+ assert.ok(a?.forecast&&a.estimated&&!a.gps&&isForecast(a,stamp));
+ assert.ok(b.d>a.d&&a.stamp===b.stamp);assert.ok(!isPublished(a,stamp));
+ assert.equal(forecastTramAt({...tram,g:fix},ix(update),stamp),null);
+ for(const invalid of [{...update,stamp:stamp-181},{...update,feedKey:'tuvisa/trip_updates'},{...update,line:'TG2'},{...update,trip:{...update.trip,rel:3}},{...update,trip:{...update.trip,date:'19900101'}},{...update,stops:[{seq:99,a:{delay:5}}]},{...update,stops:[]}])assert.equal(forecastTramAt(tram,ix(invalid),stamp),null);
+ assert.equal(forecastTramAt({...tram,reported:false},ix(update),stamp),null);
+ assert.equal(forecastTramAt({...tram,k:'5'},ix(update),stamp),null);
+ assert.equal(forecastTramAt(tram,{updates:new Map()},stamp),null);
+ assert.equal(forecastTramAt(tram,ix(update),stamp+80),null);
+ assert.ok(!isForecast(a,stamp+181));
+});

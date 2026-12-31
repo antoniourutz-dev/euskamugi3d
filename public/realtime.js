@@ -99,7 +99,7 @@ export function liveIndex(net,feedsData,now=Date.now()/1000) {
       let e=item.update||item.vehicle;
       if(!e?.trip?.id||!fresh(e.stamp||stamp,now,ttl))continue;
       if(e.trip.route&&!routes.has(e.trip.route))continue;
-      const id=e.trip.id,record={...e,stamp:e.stamp||stamp,source};
+      const id=e.trip.id,record={...e,stamp:e.stamp||stamp,source,feedKey:key,line:routes.get(e.trip.route)};
       if(e.trip.date&&!validDates.has(e.trip.date))continue;
       if(item.update){
         const prev=idx.updates.get(id);
@@ -252,6 +252,18 @@ export function observedAt(t,stamp=Date.now()/1000){
  const j=2*i+Number(hold);
  return {x:g.x,z:g.z,yaw:tangent(t.path,g.d),d:g.d,t,i,hold,gps:true,stamp:g.stamp,
   eta:t.at[j],delay:t.deltas?.[j]!=null?t.at[j]-t.times[j]:null}
+}
+// Only Gasteiz tram trips with a recent, matched operator prediction can be
+// depicted as forecasts. Never use timetable-only trips or mark them as GPS.
+export function forecastTramAt(t,index,stamp=Date.now()/1000,clock){
+ const u=index?.updates.get(t.id);
+ if(t.g||!/^TG[12]$/.test(t.k)||!t.reported||!u||u.feedKey!=='euskotren/trip_updates'||u.trip?.id!==t.id||!fresh(u.stamp,stamp,180))return null;
+ if(u.trip.date&&u.trip.date!==t.date||u.trip.route&&(t.route?u.trip.route!==t.route:u.line!==t.k)||[3,7].includes(u.trip.rel))return null;
+ const hasStop=u.stops?.some(s=>s.rel!==1&&s.rel!==2&&t.points.some(([id,,seq])=>s.seq!=null?s.seq===seq:s.stop===id||s.stop?.replace(/:Quay:([^_]+)_.*$/,':StopPlace:$1:')===id)&&[s.a,s.b].some(e=>Number.isFinite(e?.delay)||Number.isFinite(e?.time)));
+ if(!hasStop&&!Number.isFinite(u.delay))return null;
+ const v=vehicleAt(t,clock??local(stamp).time);
+ if(!v||v.delay==null||![v.x,v.z,v.d].every(Number.isFinite))return null;
+ return {...v,gps:false,forecast:true,estimated:true,animating:true,stamp:u.stamp,provider:'Euskotren · previsión de paso'}
 }
 export function board(trips,sid,time){
   const items=[];

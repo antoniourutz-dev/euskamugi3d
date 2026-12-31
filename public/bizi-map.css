@@ -230,3 +230,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #117fac;outline-offset:2p
 :is(#detail,#urbanSelection) .stopActions button:first-child{background:#087667;color:white;border-color:#087667;box-shadow:0 2px 0 #08594c}
 :is(#detail,#urbanSelection) .stopActions button:hover{filter:brightness(.96)}
 #detail .noSignal{padding:10px 12px;border-radius:12px;background:#edf6f6;line-height:1.42;font-size:.88rem}
+
+#legend .tramForecast{background:#f7b347;border:2px solid #a95d16}
+#modes .liveStatus[data-state="forecast"]{background:#fff1c8;color:#82500d;border-color:#f0d48d}
+.liveStatus[data-state="forecast"] i{background:#bd701b;box-shadow:0 0 0 4px #f4c57855}
