@@ -1,0 +1,32 @@
+.installed [data-install],:is(html,body).installed [data-install]{display:none!important}
+.mastActions{display:flex;align-items:center;gap:6px}
+.installApp{border-radius:11px;min-height:40px;min-width:40px;color:var(--mint);font-size:.89rem}
+#navigation .installApp{border-left:1px solid var(--border);border-radius:0;height:100%}
+#pwaGuide{position:fixed;inset:0;margin:auto;padding:21px;border-radius:22px;border:1px solid var(--border);background:#fffefa;color:var(--ink);width:min(390px,94vw);max-height:92dvh;overflow:auto;line-height:1.55;gap:13px;font-size:.95rem;box-shadow:0 12px 64px #15465336}
+#pwaGuide img{border-radius:14px}#pwaGuide h2,#pwaGuide p{margin:0}
+#pwaGuide h2{font-size:1.25rem}
+#pwaGuide small{color:#4a6977;font-size:.86rem}
+#pwaGuide form{display:flex;gap:10px}
+#pwaGuide button{background:#eaf5f6;border-radius:12px;padding:12px 20px;flex:1}
+#pwaGuide #installNative{background:#c5f4e4;color:#007563}
+.cameraView{margin-top:12px}
+.cameraView .photo:disabled{min-height:0}
+.cameraView .photo img{aspect-ratio:auto}
+.cameraTools,.cameraTools button{display:flex;align-items:center;gap:5px}
+.cameraTools{justify-content:space-between;font-size:.8rem;margin:5px 0}
+.cameraTools button{color:var(--mint);font-size:.79rem;min-height:40px;padding-inline:5px;border-radius:8px}
+.cameraStatus{font-size:.82rem;color:#143e53;margin:0 0 7px}.cameraView small{color:var(--muted);font-size:.76rem;line-height:1.5}
+#modalBody .cameraView img{max-height:54dvh;object-fit:contain;background:#fffefa}
+@media(min-width:881px) and (max-width:1080px){
+ .mast .wrap{gap:7px}.mastActions{gap:2px}.mapLink{padding-inline:10px}
+ nav button{gap:5px;padding-inline:9px;font-size:.88rem}
+}
+@media(max-width:760px),(max-height:510px){
+ #navigation .installApp{min-width:38px;min-height:38px}
+ body:not(.inspect) #navigation{bottom:calc(28px + env(safe-area-inset-bottom))}
+ body.sim:not(.inspect) #navigation{bottom:calc(94px + env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){
+ .mastActions{gap:0}.mastActions .mapLink{padding-inline:7px}.mastActions .mapLink span{display:none}
+}
+@media(display-mode:standalone){[data-install]{display:none!important}}

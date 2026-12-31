@@ -1,0 +1,101 @@
+/* One shared bottom inset for navigation, simulation, flight and attribution. */
+@media(max-width:760px),(max-height:510px){
+ #viewer{
+  --side-l:max(10px,env(safe-area-inset-left));
+  --side-r:max(10px,env(safe-area-inset-right));
+  --base:calc(27px + env(safe-area-inset-bottom));
+  --player:0px;
+  --dock:56px;
+  --tools:calc(var(--base) + var(--player) + var(--dock) + 10px);
+ }
+ body.sim #viewer{--player:63px}
+ #viewer #credit{bottom:calc(7px + env(safe-area-inset-bottom));right:var(--side-r);font-size:.625rem;gap:8px}
+ body:not(.inspect) #viewer #navigation{
+  display:flex;bottom:calc(var(--base) + var(--player));height:var(--dock);
+  left:var(--side-l);right:var(--side-r);margin:auto;max-width:460px;
+  gap:0;padding:0;border-radius:16px;background:#fffefa;z-index:3
+ }
+ #viewer #navigation :is(#openConnections,.installApp){
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
+  border-radius:0;height:100%;padding:0 2px;width:auto;min-width:0;flex:1;
+  font-weight:710;font-size:clamp(10px,2.95vw,12px);line-height:1.15;white-space:nowrap;letter-spacing:-.015em
+ }
+ #viewer #navigation #openConnections{flex:1.25}
+ #viewer #navigation #openConnections span{display:flex}
+ #viewer #navigation svg{width:20px;height:20px}
+ #viewer #navigation .installApp::after{content:"Instalar"}
+ #viewer #navigation #help{display:none}
+ #viewer:has(#layers:not([hidden])) :is(#navigation,#playback,#legend,#advisor,#quickMob,#quickPlan),
+ body.inspect #viewer :is(#navigation,#legend){display:none!important}
+ body.sim #viewer #playback{
+  left:var(--side-l);right:var(--side-r);transform:none;margin:auto;max-width:460px;
+  width:auto;height:55px;bottom:var(--base);padding:8px 10px;gap:10px
+ }
+ #viewer #playback #scrub{min-width:32px}
+ body:not(.inspect):not(.planning) #viewer #right{
+  bottom:var(--tools)!important;top:auto;right:var(--side-r);
+  max-height:calc(100dvh - var(--tools) - 129px);overflow:auto;scrollbar-width:none;gap:6px
+ }
+ #viewer #right>*{flex-shrink:0}
+ #viewer #legend{bottom:var(--tools);left:var(--side-l);height:31px;gap:10px;font-size:.67rem;padding:0 10px}
+ body.sim #viewer #reason:not([hidden]){max-width:calc(100% - 96px)!important}
+ body.sim.inspect #viewer #panel{bottom:calc(var(--base) + 63px)}
+ #viewer #layers{max-height:calc(100dvh - var(--base) - var(--edge))}
+}
+@media(max-width:359px){
+ #viewer #legend{padding-inline:7px;gap:8px}
+}
+@media(max-height:540px) and (max-width:760px),(max-height:510px){
+ #viewer{--dock:49px}
+ #viewer #legend{display:none}
+ body:not(.inspect):not(.planning) #viewer #right{gap:4px}
+}
+@media(max-height:510px) and (min-width:540px){
+ body.sim:not(.inspect) #viewer{--player:0px}
+ body.sim:not(.inspect) #viewer #navigation{right:calc(50% + 4px)}
+ body.sim:not(.inspect) #viewer #playback{left:calc(50% + 4px);height:var(--dock)}
+}
+/* Compact screens need room for the entire zoom pair, not a cut-off scroll strip. */
+@media(max-width:760px) and (max-height:720px),(max-height:510px){
+ body:not(.inspect):not(.planning) #viewer #right{
+  display:grid;grid-template-columns:repeat(2,42px);justify-items:center;gap:4px;
+  max-height:calc(100dvh - var(--tools) - 123px)
+ }
+ #viewer #right #light29{grid-column:span 2;width:100%}
+ #viewer #right :is(.view,.zoom){align-self:start}
+}
+@media(max-height:405px) and (min-width:540px){
+ body:not(.inspect):not(.planning) #viewer #right{grid-template-columns:repeat(4,40px)}
+ #viewer #right #sights{display:flex}
+ #viewer #right :is(.zoom,.view){grid-row:1 / span 2}
+ #viewer #right .zoom{grid-column:3}
+ #viewer #right .view{grid-column:4}
+ #viewer #right #light29{grid-column:1 / span 2}
+}
+@media(max-height:510px) and (max-width:649px){
+ #viewer #navigation :is(#openConnections,.installApp){font-size:10px;gap:2px}
+ #viewer #navigation .installApp{flex:.84}
+ body.sim #viewer #playback{gap:6px;padding:5px 7px}
+}
+@media(max-height:390px) and (max-width:539px){
+ body.sim:not(.inspect):not(.planning) #viewer #right{max-height:calc(100dvh - var(--tools) - 68px)}
+ body.sim #viewer :is(#quickPlan,#reason){display:none}
+}
+@media(min-width:761px) and (min-height:511px){
+ body.sim #viewer #navigation{bottom:41px}
+ body.sim #viewer #right{bottom:106px}
+ body.sim #viewer #layers{max-height:calc(100% - var(--edge) - 105px)}
+ body.sim #viewer #right{max-height:calc(100dvh - 219px);overflow-y:auto;scrollbar-width:none}
+ body.sim #viewer #right>*{flex-shrink:0}
+}
+@media(min-width:761px) and (max-width:1119px) and (min-height:511px){
+ body.sim #viewer #playback{left:var(--edge);right:auto;transform:none;width:min(46vw,500px)}
+ body.sim #viewer #legend{display:none}
+}
+@media(min-width:1120px) and (min-height:511px){
+ body.sim #viewer #playback{
+  --player-width:min(540px,calc(100vw - 2 * var(--edge) - 707px));
+  width:var(--player-width);right:auto;transform:none;
+  left:min(calc(50% - var(--player-width) / 2),calc(100% - var(--edge) - 486px - var(--player-width)))
+ }
+}

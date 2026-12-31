@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12637a">
+<title>Conexiones 2.9 · Gasteiz 3D</title>
+<link rel="icon" href="/bizi.svg">
+<link rel="preload" href="/lib/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/connections.css"><link rel="stylesheet" href="/lib/leaflet.css"><link rel="stylesheet" href="/tracking.css">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gasteiz 3D">
+<link rel="stylesheet" href="/pwa.css"><script defer src="/pwa.js"></script>
+<link rel="stylesheet" href="/map29.css"><link rel="stylesheet" href="/map-position.css"><script type="module" src="/light29.js"></script>
+<link rel="stylesheet" href="/zones.css"><link rel="stylesheet" href="/services.css">
+<script type="module" src="/zone-entry.js"></script>
+<link rel="stylesheet" href="/bizi-map.css">
+</head>
+<body class="connections">
+<header class="mast"><div class="wrap">
+ <a class="identity" href="/"><img src="/bizi.svg" width="38" height="38" alt="">Gasteiz <em>3D</em></a>
+ <nav id="sections" aria-label="Tipo de servicio">
+  <button data-tab="regional" aria-pressed="true"><span data-icon="swap"></span>Interurbanos</button>
+  <button data-tab="night"><span data-icon="moon"></span>Gautxori</button>
+  <button data-tab="bux"><span data-icon="taxi"></span>BUX</button>
+  <button data-tab="game"><span data-icon="flag"></span>Partidos</button>
+ </nav>
+ <div class="mastActions"><button class="installApp" data-install title="Instalar Gasteiz 3D" aria-label="Instalar Gasteiz 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button><a class="mapLink" href="/"><span data-icon="blocks"></span>Mapa 3D</a></div>
+</div></header>
+<main class="wrap">
+ <section class="intro">
+  <div><p class="eyebrow" id="location"><span data-icon="pin"></span>Vitoria-Gasteiz</p><h1 id="heading">Conexiones</h1></div>
+  <a href="/viaje.html" id="routeLink"><span data-icon="directions"></span>Puerta a puerta</a>
+  <button class="networkButton" id="networkButton" aria-haspopup="dialog"><span data-icon="radar"></span>Mapa en vivo</button>
+  <div class="wallclock"><time id="clock">--:--</time><small id="today">Hora local</small></div>
+ </section>
+ <button type="button" class="launchZones" data-schedule aria-haspopup="dialog"><span data-icon="wait"></span>Horarios por zona</button>
+ <div id="boardView">
+ <section class="options" aria-label="Buscar servicios">
+  <div class="queryLine">
+   <div class="switch" id="direction"><button data-dir="salidas">Salidas</button><button data-dir="llegadas">Llegadas</button></div>
+   <label class="find"><span data-icon="search"></span><input id="term" type="search" aria-label="Buscar destino, parada o línea" placeholder="Destino, parada o línea" autocomplete="off"></label>
+   <label class="field"><small id="dayLabel">Fecha</small><select id="date" aria-label="Día del viaje"></select></label>
+   <label class="field timeField" id="timeField"><small>Desde</small><input type="time" aria-label="A partir de las" id="time"></label>
+   <button id="now" class="secondary">Ahora</button>
+  </div>
+  <div class="filters" id="filters"></div><div id="nightCoach" hidden></div>
+ </section>
+ <section class="resultLayout">
+  <div class="listPanel">
+   <div class="listTitle"><div><h2 id="boardTitle">Salidas desde Vitoria</h2><p id="count" role="status">Consultando horarios…</p></div>
+    <button id="reset" class="text">Ver todo el día</button>
+   </div>
+   <div id="attention" hidden></div>
+   <div id="list"></div>
+   <button id="more" class="secondary" hidden>Mostrar más</button>
+  </div>
+  <aside class="detail" id="ticket" aria-label="Detalle del viaje"></aside>
+ </section>
+ <p class="nightGuide" hidden id="nightGuide"></p>
+ <details class="sources"><summary>Fuentes y actualización</summary><div id="sources"></div></details>
+ </div>
+ <div id="special" hidden></div>
+</main>
+<footer class="wrap"><span>Gasteiz 3D · 2.9</span><span>Horas de Vitoria-Gasteiz · Europe/Madrid</span></footer>
+<dialog id="sheet" aria-label="Detalle del viaje"><div class="handle"><strong>Tu conexión</strong><button id="close" aria-label="Cerrar" data-icon="x"></button></div><div class="detail" id="phoneTicket"></div></dialog>
+<dialog id="regionalMap" aria-labelledby="netTitle">
+ <header class="netHead"><span class="netLogo" data-icon="radar"></span><h2 id="netTitle">Mapa interurbano</h2><span id="netClock"></span><button id="leaveNet" aria-label="Cerrar mapa y volver a los horarios"><span data-icon="x"></span><span>Horarios</span></button></header>
+ <div class="loadingMap" role="status" hidden><img src="/bizi.svg" width="50" height="50" alt="">Abriendo la red interurbana…</div>
+ <div class="netLayout">
+  <div class="netSpace">
+   <div id="geo" aria-label="Mapa de trenes y autobuses. Usa los controles para ajustar el zoom o elige un viaje de la lista."></div>
+   <div id="netTools"><select id="light29" aria-label="Luz del mapa" title="Luz del mapa"><option value="day">☀ Día</option><option value="auto">Auto</option><option value="night">☾ Noche</option></select><button id="findMe" type="button" aria-label="Mi ubicación" title="Mi ubicación"></button><button id="centerVG" title="Centrar en Vitoria-Gasteiz"><span data-icon="pin"></span>Vitoria</button><button id="frameNet" title="Encuadrar los vehículos de la lista"><span data-icon="focus"></span><span id="frameText">Toda la red</span></button></div>
+   <div id="geoLegend"><span><i></i>GPS</span></div>
+   <div id="netHelp" role="status" hidden></div>
+  </div>
+  <div id="netPanel">
+   <section id="browseNet">
+    <div class="netFilters">
+     <div id="netTotal" aria-live="polite">Consultando la red…</div>
+     <label class="find"><span data-icon="search"></span><input id="netFind" type="search" aria-label="Buscar línea, estación o localidad" placeholder="Línea, estación o localidad"></label>
+     <div class="switch" id="netType"><button data-mode="all" aria-pressed="true">Todos</button><button data-mode="bus" aria-pressed="false">Bus</button><button data-mode="rail" aria-pressed="false">Tren</button></div>
+    </div>
+    <div id="netList"></div>
+   </section>
+   <section id="netTrip" hidden>
+    <button class="text" id="netAll"><span data-icon="layers"></span>Todos los vehículos</button>
+    <div id="tripHeading"></div>
+    <div id="liveStep"></div>
+    <div id="tripBar"><button class="primary" id="followNet" aria-pressed="false"></button><button class="secondary" id="centerTrip" hidden aria-label="Recentrar vehículo" title="Recentrar vehículo"><span data-icon="focus"></span></button><button class="secondary" id="frameTrip"><span data-icon="focus"></span>Recorrido</button></div>
+    <div>
+     <div class="netTimes"><small id="itStart"></small><b id="itTime"></b><small id="itEnd"></small></div>
+    </div>
+    <div id="netInfo"></div><div id="netStops"></div>
+   </section>
+   <div id="mapCredits">Viajes con parada en Vitoria-Gasteiz. Se consultan las posiciones de Renfe y Moveuskadi cada 20 segundos. Solo se muestran vehículos con una posición publicada reciente. Los servicios a demanda requieren confirmación.<br>Vías © Administrador de infraestructuras ferroviarias. Carreteras <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>.</div>
+  </div>
+ </div>
+</dialog>
+<noscript>Activa JavaScript para consultar las conexiones de Vitoria-Gasteiz.</noscript>
+<script type="module" src="/connections.js"></script>
+<script type="module" src="/bizi-map.js"></script>
+</body></html>

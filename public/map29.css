@@ -1,0 +1,66 @@
+html[data-light=day] :is(#land,#geo) .leaflet-tile-pane{filter:saturate(.8)}
+html[data-light=day] :is(#land,#geo,#sky){background:#ceddd8}
+#cities29{position:absolute;z-index:3;left:15px;top:17px;display:flex;align-items:center;gap:6px;max-width:calc(100% - 84px)}
+#cities29 #mapCities{position:static;min-width:0}
+#cities29 #mapCities button{padding-inline:clamp(7px,1vw,12px)}
+#light29{background:#f5fbfa;color:#975011;line-height:1.2;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;border:1px solid #cbdfe1;box-shadow:0 3px 14px #15465333;border-radius:12px;padding:0 7px;height:43px;max-width:99px}
+#right #light29{padding-inline:3px;max-width:85px;height:38px;font-size:13px}
+#netTools #light29{height:36px;font-size:13px;max-width:85px}
+#visible29,#lines29 button,#lines29 input{font-family:inherit;color:inherit;font-size:.92rem;border-radius:11px}
+#visible29{width:100%;margin-top:10px;display:flex;gap:9px;align-items:center;background:#eaf5f6;border:1px solid #cbdfe1;color:#143e53;padding:10px 12px;min-height:44px;font-weight:700}
+#visible29 svg{color:#007563}
+#visible29 b{margin-left:auto;color:#007563}
+#visible29 b:after{content:'  ›';padding-left:6px}
+#visible29:hover,#lines29 button:hover{background:#d4f1ea}
+#lines29{background:#fffefa;border:1px solid #cbdfe1;border-radius:21px;color:#143e53;box-shadow:0 24px 70px #15465336;width:min(510px,94vw);padding:0;margin:auto;max-height:92dvh;overflow:hidden}
+#lines29[open]{display:flex;flex-direction:column;height:min(730px,92dvh)}
+#lines29::backdrop{background:#051322a8}
+#lines29 :is(header,footer,.picks29,h3,section>div,label){display:flex;align-items:center;justify-content:space-between;gap:10px}
+#lines29 :is(header,footer){padding:17px 18px}
+#lines29 h2{margin:0 0 3px;font-size:1.28rem}
+#lines29 p{color:#4a6977;font-size:.86rem;line-height:1.45;margin:0}
+#lines29 button{background:#f5fbfa;min-height:40px;padding:5px 12px;border:1px solid #cbdfe1;font-weight:650;cursor:pointer}
+#lines29 header button{font-size:23px}
+#lines29 input[type=search]{margin:0 18px;background:#fffefa;border:1px solid #cbdfe1;padding:11px 12px;min-height:44px;width:auto}
+#lines29 .picks29{justify-content:start;padding:10px 18px 13px;gap:6px;flex-wrap:wrap}
+#lines29 .picks29 button{font-size:.84rem;padding-inline:10px}
+#lines29 [data-act=train],#lines29 .choices29 button{color:#007563}
+#lines29 .choices29{flex:1;overflow:auto;overscroll-behavior:contain;padding:0 18px;scrollbar-color:#a6c8ce transparent;border-block:1px solid #cbdfe1}
+#lines29 h3{margin:0;font-size:.96rem;position:sticky;top:0;background:#f5fbfa;padding:4px 8px;z-index:1}
+#lines29 .choices29 button{font-size:.83rem;background:transparent;border:0;padding:0 8px}
+#lines29 section>div{border-bottom:1px solid #cadee2}
+#lines29 .choices29 label{justify-content:flex-start;flex:1;padding-block:10px;min-height:52px;font-size:.9rem;cursor:pointer;line-height:1.32}
+#lines29 label b{background:var(--ink);border-radius:8px;padding:4px 6px;min-width:37px;text-align:center;color:#143e53}
+#lines29 input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#008570;cursor:pointer}
+#lines29 footer button{background:#63edbe;color:#007563;min-width:110px}
+#lines29 footer span{font-size:.94rem;font-weight:650}
+#lines29 :focus-visible,#visible29:focus-visible,#light29:focus-visible{outline:3px solid #ffc96a;outline-offset:1px}
+#chart.isTrip #legend27{display:none}
+@media(max-width:1120px){
+ #cities29{top:10px;left:10px;max-width:calc(100% - 20px)}
+ #cities29 #mapCities button{padding-inline:6px}
+ #light29{font-size:13px;padding:0 4px;max-width:88px}
+}
+@media(max-width:735px){
+ #cities29{right:9px;left:9px;max-width:none;gap:4px}
+ #cities29 #mapCities{flex:1}
+ #cities29 #mapCities button{padding-inline:3px;font-size:clamp(.72rem,3.35vw,.87rem)}
+ #cities29 #light29{height:42px;width:80px}
+ #netTools #light29{width:72px}
+ #lines29 .picks29{padding-inline:10px}
+ #lines29 .picks29 button{padding-inline:8px;font-size:.8rem}
+ #lines29 :is(header,footer){padding:12px 14px}
+}
+@media(max-height:700px){#right #light29{height:32px}}
+@media(max-height:520px){#lines29 header p{display:none}#lines29 :is(header,footer){padding-block:5px}#lines29 .picks29{padding-block:5px}}
+#tour29{position:absolute;z-index:2;bottom:32px;left:15px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:.88rem;color:#143e53;background:#fffefa;border:1px solid #70ffe1;border-radius:22px;box-shadow:0 3px 14px #15465336;padding:10px 15px;min-height:42px}
+#tour29:before{content:'▶';color:#007563}#tour29[aria-pressed=true]:before{content:'■'}
+#tour29[hidden]{display:none}
+@media(max-width:735px){#tour29{font-size:.77rem;bottom:21px;left:8px;min-height:37px;padding:8px 11px}#stage.folded #tour29{bottom:76px}}
+@media(max-width:735px) and (max-height:700px){#stage:not(.folded) #tour29{top:64px;bottom:auto}}
+#netTools{flex-wrap:wrap}
+#list28 .switch29{margin-block:14px 7px}
+#list28 .switch29 button{font-size:.84rem;min-height:44px;line-height:1.23}
+#list28 .train28 a{margin-left:auto;padding:10px;font-size:.85rem;font-weight:650;color:#007563;background:#f5fbfa;border-radius:10px}
+#list28 .train28 strong{flex:none}
+#lines29 .choices29 label span{overflow-wrap:anywhere}

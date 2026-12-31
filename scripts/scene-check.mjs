@@ -1,0 +1,17 @@
+import {town} from '../public/bizi-town.js';
+import {project,render} from '../public/bizi-render.js';
+import {model,residents} from '../public/bizi-models.js';
+import {crc32,deflateSync} from 'node:zlib';
+import {writeFileSync} from 'node:fs';
+const city=process.argv[2]||'vg',w=1280,h=800;
+const pile=town(city);
+const add=(m,x,z)=>{for(const [a,b,y,...p] of m)pile.push([x+a,z+b,y+.12,...p])};
+add(model(city==='ss'?'topo':'tram'),.7,0);add(model('bei'),-5,4.52);add(model('urban',city),7.8,7.04);
+for(let i=0;i<8;i++)add(model('person',residents[i]),-5+i*1.6,i%2?2.16:-2.3);
+console.time('render');
+const {data}=render(pile,w,h,w/35,w/2,h*.431);
+console.timeEnd('render');
+const num=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b};
+const chunk=(k,b)=>Buffer.concat([num(b.length),Buffer.from(k),b,num(crc32(Buffer.concat([Buffer.from(k),b])))]);
+const raw=Buffer.alloc((w*4+1)*h);for(let i=0;i<h;i++)raw.set(data.subarray(i*w*4,(i+1)*w*4),1+i*(w*4+1));
+writeFileSync('../work/scene.png',Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([num(w),num(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]));

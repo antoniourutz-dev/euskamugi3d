@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>Prueba de disposición · Euskamugi</title>
+<style>
+ body{background:#122435;color:white;font:14px system-ui;margin:0}
+ header{display:flex;padding:7px;gap:12px;align-items:center}
+ iframe{border:0;display:block;outline:1px solid grey}
+ select{font:inherit;padding:5px}
+</style>
+<header>
+ <select aria-label="Pantalla" id="size">
+  <option>390x844</option><option>320x568</option><option>360x640</option><option>375x667</option>
+  <option>430x932</option><option>568x320</option><option>667x375</option><option>844x390</option>
+  <option>768x1024</option><option>1024x768</option><option>1280x720</option>
+ </select>
+ <select aria-label="Ciudad" id="city"><option value="/">Vitoria</option><option value="/?horarios=ar">Horarios de Arrasate</option><option value="/viaje.html?ciudad=bi">Bilbao</option><option value="/viaje.html?ciudad=ss">Donostia</option></select>
+ <output id="result">Preparando</output>
+</header>
+<iframe title="Mapa" src="/" width="390" height="844"></iframe>
+<script>
+ const frame=document.querySelector('iframe');
+ const elements=['navigation','right','playback','legend','touchFly','credit','advisor','quickPlan','quickMob','modes','expand','reason'];
+ const out=document.querySelector('output');
+ document.querySelector('#size').onchange=e=>{[frame.width,frame.height]=e.target.value.split('x')};
+ document.querySelector('#city').onchange=e=>{frame.src=e.target.value};
+ function check(){
+  const d=frame.contentDocument;
+  if(!d||!d.getElementById('loading')?.hidden){out.textContent='Preparando';return}
+  const board=d.querySelector('#zones[open]');
+  if(board){
+   const cuts=[...board.querySelectorAll('button, .zb-row, .zb-controls, .zb-body')].filter(el=>el.clientWidth>0&&el.scrollWidth>el.clientWidth+1);
+   out.textContent=cuts.length?'Recorte '+cuts.map(el=>el.id||el.className).join(' / '):'Horarios sin desbordamientos';
+   return
+  }
+  if(!d.getElementById('viewer')){out.textContent=d.title;return}
+  const notices=[],boxes=[];
+  for(const name of elements){
+   const el=d.getElementById(name),b=el?.getBoundingClientRect();
+   if(!b?.width||!b.height)continue;
+   if(b.left<0||b.right>+frame.width||b.top<0||b.bottom>+frame.height)notices.push(name+' fuera');
+   for(const [key,a] of boxes)if(b.left<a.right&&a.left<b.right&&b.top<a.bottom&&a.top<b.bottom)notices.push(key+' / '+name);
+   boxes.push([name,b])
+  }
+  for(const e of d.querySelectorAll('#navigation > *'))if(e.clientWidth>0&&e.scrollWidth>e.clientWidth+1)notices.push(e.title+' recortado');
+  out.textContent=notices.join(' · ')||'Sin cruces entre los controles visibles'
+ }
+ setInterval(check,300)
+</script></html>

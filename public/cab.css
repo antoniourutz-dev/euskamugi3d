@@ -1,0 +1,209 @@
+#board{height:100%;padding:0 16px;gap:8px;color:var(--mint);background:linear-gradient(112deg,#27715e54,#3b65742e);border-right:1px solid var(--border)}
+#detail .cabEntry{display:flex;align-items:center;margin:12px 0 6px;gap:9px}
+#detail .cabEntry+.action{background:#263548;color:#d4e5f3;margin:3px 0 8px;padding:8px}
+#sights{color:var(--mint)}
+#sightList{margin-top:12px}
+#sightList .item{border-top:1px solid var(--line);color:#eff5ff}
+#sightList .item:hover{background:#ffffff0b}
+#sightList .item small{color:#afc5d8}
+#cab{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border:0;margin:0;background:#0a1422;color:#f6fafc;--route:#4af2bc;--gap:clamp(12px,2.1vw,36px);font-variant-numeric:tabular-nums;isolation:isolate}
+#cab::backdrop{background:#0d1926}
+#cab :is(#windshield,#frame,#console){position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cab #windshield{pointer-events:auto;touch-action:none;cursor:grab}
+#cab #windshield:active{cursor:grabbing}
+.driveGlass{background:linear-gradient(135deg,#102033f7,#0b1725f5);box-shadow:0 6px 26px #01112438,inset 0 1px 0 #ffffff0f;border:1px solid #cfe7ff36;border-radius:17px}
+.cabHeader{display:grid;grid-template-columns:1fr minmax(320px,32vw) 1fr;gap:16px;position:absolute;left:var(--gap);right:var(--gap);top:var(--gap);align-items:start;pointer-events:none}
+.cabHeader>div{pointer-events:auto;min-width:0;display:flex}
+#cab small{display:block;letter-spacing:.11em;text-transform:uppercase;font-weight:800;font-size:.64rem;color:#b1c6dc;line-height:1.55}
+#cab :is(.cabHeader strong,#cabHead,#cabAction){display:block;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+#cab button,#cab select{font-size:.86rem;min-height:40px}
+#cab button:hover{background:#ffffff19}
+#cab button:active{opacity:1}
+#cab select option,#cab select optgroup{background:#132437;color:white}
+.cabLine{justify-self:start;max-width:100%;align-items:center;overflow:hidden;height:66px}
+#cabBack{gap:4px;padding:0 15px 0 10px;height:100%;border-right:1px solid var(--border)}
+.cabChoose{position:relative;display:flex;gap:11px;align-items:center;padding:11px 15px;min-width:0}
+.cabChoose:hover{background:#ffffff0b}
+.cabChoose span{min-width:0}
+#cabType{white-space:nowrap}
+#cabType .operator{display:inline}
+#cab .cabStop #cabName{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+@media(min-width:761px) and (max-width:980px){#cabType .operator{display:none}}
+.cabChoose svg{flex-shrink:0}
+#cabEnd{font-size:1.05rem}
+#cabBadge{border-radius:8px;padding:8px 10px;display:flex;gap:6px;align-items:center;background:var(--route);color:#082035;white-space:nowrap;font-size:.94rem;font-weight:800}
+#cabRoute{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.cabChoose:focus-within{outline:2px solid var(--route);outline-offset:-3px}
+.cabStop{position:relative;align-items:center;justify-content:space-between;gap:12px;overflow:hidden;padding:14px 21px 18px;min-height:80px}
+.cabStop>div{min-width:0}
+#cabNext{color:var(--route)}
+#cabName{font-size:clamp(1.05rem,1.66vw,1.61rem)}
+#cabGap{flex-shrink:0;font-size:clamp(1rem,1.65vw,1.52rem);letter-spacing:-.035em;color:var(--route)}
+.cabStop i{position:absolute;left:0;bottom:0;height:4px;background:#a4bad145;width:100%}
+.cabStop u{height:100%;display:block;background:var(--route);box-shadow:0 0 13px var(--route)}
+.cabTime{justify-self:end;height:66px;display:flex;gap:17px;align-items:center;padding:0 9px 0 18px}
+#cabSource{color:var(--route)}
+#cabClock{font-size:1.2rem;font-weight:800;letter-spacing:.025em}
+#cabSettings{border-radius:11px;width:42px}
+#cabSettings[aria-expanded=true]{color:var(--route);background:#ffffff14}
+#cabOptions{position:absolute;right:var(--gap);top:calc(var(--gap) + 77px);width:min(324px,100% - var(--gap)*2);z-index:5;padding:20px;max-height:calc(100% - 110px);overflow-y:auto;background:#0f1d2dfc}
+#cabOptions h2{font-size:1.16rem;letter-spacing:-.03em;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#cabOptions h2 span{font-size:.8rem;color:var(--route)}
+#cabOptions label{font-size:.86rem;font-weight:650;display:flex;align-items:center;min-height:46px;justify-content:space-between;border-top:1px solid var(--line);gap:10px}
+#cabOptions select{text-align:right;color:var(--route);font-weight:750}
+#cabOptions input{accent-color:var(--route);height:18px;width:18px}
+#cabOptions p{margin:12px 0 0;color:#b6c8dd;font-size:.78rem;line-height:1.55}
+#cabOptions a{color:inherit}
+#restartCab{background:#22384b;width:100%;border-radius:10px}
+#cabStatus{position:absolute;top:calc(var(--gap) + 97px);left:50%;transform:translateX(-50%);background:#071826e8;color:white;font-weight:700;max-width:90%;width:max-content;border-radius:11px;line-height:1.4;padding:9px 16px;text-align:center;font-size:.84rem;pointer-events:none}
+#driveControls{position:absolute;display:flex;align-items:center;gap:6px;bottom:29%;left:50%;transform:translateX(-50%);padding:6px;border-radius:17px;white-space:nowrap}
+#driveControls button,#rateBox{height:42px;border-radius:11px}
+#cabPause{width:44px;background:#ffffff14}
+#rateBox{display:flex;align-items:center;position:relative}
+#rateBox svg{position:absolute;right:5px;pointer-events:none}
+#cabRate{font-weight:800;height:100%;appearance:none;padding:0 22px 0 8px}
+#cabSwitch{border:1px solid var(--line);display:flex;border-radius:12px;padding:2px;background:#040d1780}
+#cabSwitch button{padding:0 15px;gap:6px}
+#cab #cabSwitch [aria-pressed=true]{background:var(--route);color:#0c1a28}
+#approach{padding:0 11px}
+#cabDial,#cabRadar,#cabDisplay{position:absolute;transform:translate(-50%,50%);bottom:10.4%;pointer-events:none}
+#cabDial{left:38%;width:min(11vw,17vh);aspect-ratio:124/105;display:flex;align-items:center;justify-content:center;flex-direction:column;padding-top:1.9vh}
+#cabDial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#cabSpeed{font-size:min(3.21vw,5.3vh);line-height:1;font-weight:750;letter-spacing:-.05em}
+#cabDial small{font-size:min(.8vw,1.25vh);margin-top:.45vh}
+#cabRadar{width:min(13.5vw,21vh);height:13vh;left:65.75%;border-radius:10px;border:2px solid #435264;box-shadow:0 0 0 5px #050c16}
+#cabDisplay{left:50%;text-align:center;display:flex;align-items:center;justify-content:center;flex-direction:column;width:14%;gap:.3vh}
+#cabHead{font-size:min(.94vw,1.45vh);color:var(--route);max-width:100%;text-transform:uppercase}
+#cabAction{font-size:min(1.7vw,2.59vh)}
+#cabEta{font-size:min(1vw,1.55vh);color:#bbcde1;font-weight:650}
+#cabCopy{position:absolute;bottom:6px;right:14px;color:#b3c5d6;font-size:10px}
+#cabPedals{position:absolute;bottom:6%;left:2.4%;right:2.4%;display:flex;justify-content:space-between;pointer-events:none}
+#cabPedals button{min-width:13vw;min-height:clamp(46px,8vh,80px);gap:9px;padding:5px 13px;border-radius:14px;font-weight:800;font-size:clamp(.85rem,1.18vw,1.23rem);pointer-events:auto;touch-action:none;box-shadow:0 4px 10px #0006}
+#cabPedals kbd{font-family:inherit;border:1px solid currentColor;opacity:.76;font-size:.75rem;font-weight:800;padding:3px 6px;border-radius:5px}
+#cab #brake{color:white;background:#ad3e46}#cab #throttle{background:#4af2bc;color:#052a2c}
+#cabPedals button:active{transform:translateY(3px);filter:brightness(.77)}
+#cab.isBus #cabDisplay{bottom:8%}
+@media(min-aspect-ratio:104/100) and (min-height:541px) and (min-width:761px){
+ #cab.isBus #cabDial{left:31%}
+ #cab.isBus #cabRadar{left:69.5%}
+}
+@media(min-width:761px) and (max-width:1210px){
+ #cabBack span,#cabBadge svg{display:none}
+ #cabBack{padding:0 10px}
+ .cabChoose{padding:8px;gap:7px}
+ .cabHeader{grid-template-columns:minmax(0,1.3fr) minmax(225px,34vw) minmax(175px,1fr);gap:8px}
+ .cabStop{padding:10px 12px 13px;min-height:66px}
+ .cabTime{padding:0 6px 0 12px;gap:6px}
+ .cabTime #cabSource{font-size:.58rem}
+ #cabType{font-size:.57rem}
+}
+@media(min-width:761px) and (max-width:1060px){
+ #pilotText{display:none}
+ #pilot,#board{padding-inline:10px}
+ body.sim #playback{width:min(43vw,460px);left:43%}
+}
+@media(max-width:760px),(max-aspect-ratio:103/100){
+ #cabBack span,#cabBadge svg,#approach span,#cabPedals kbd{display:none}
+ .cabHeader{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ .cabHeader .driveGlass{border-radius:14px}
+ .cabTime,.cabLine{height:56px;gap:2px}
+ .cabTime{padding:0 4px 0 10px}
+ .cabTime #cabSource{font-size:.55rem;letter-spacing:.03em}
+ #cabClock{font-size:1rem}
+ #cabSettings{width:35px}
+ #cabBack{padding:0 7px;min-width:32px}
+ .cabChoose{padding:8px;gap:6px}
+ #cabBadge{font-size:.78rem;border-radius:7px;padding:7px}
+ #cabEnd{font-size:.9rem}
+ #cabType{font-size:.52rem;letter-spacing:.02em;overflow:hidden;white-space:nowrap}
+ #cabType .operator{display:none}
+ .cabHeader .cabChoose{padding-inline:6px}
+ #cabName{white-space:normal!important;line-height:1.13}
+ #cabBack{min-width:37px}
+ #cab.manual #cabDisplay{bottom:19.2%}
+ .cabStop{grid-column:1/-1;grid-row:2;min-height:60px;padding:10px 15px 14px}
+ #cabName{font-size:1.12rem}
+ #cabGap{font-size:1.12rem}
+ #cabOptions{top:calc(var(--gap) + 62px);max-height:calc(100% - 92px)}
+ #cabStatus{top:calc(var(--gap) + 142px);font-size:.75rem}
+ #driveControls{bottom:31%;padding:4px;gap:3px}
+ #driveControls button{font-size:.8rem}
+ #cabSwitch button{padding:0 9px}
+ #approach{padding:0 10px}
+ #cabDial,#cabRadar,#cabDisplay,#cab.isBus #cabDisplay{bottom:14%}
+ #cabDial{width:min(22vw,14vh);left:18%}
+ #cabSpeed{font-size:min(7vw,5vh)}
+ #cabDial small{font-size:.55rem}
+ #cabDisplay{width:33%;gap:.45vh}
+ #cabHead{font-size:.64rem}#cabAction{font-size:1.05rem}#cabEta{font-size:.72rem}
+ #cabRadar{left:82%;width:24vw;height:min(17vw,12vh)}
+ #cab.manual :is(#cabDial,#cabRadar,#cabDisplay){bottom:19.2%}
+ #cabPedals{bottom:2.95%;left:5%;right:5%}
+ #cabPedals button{width:48%;min-height:7vh}
+ #cabCopy{font-size:9px;bottom:3px}
+}
+@media(max-width:760px){
+ #board{padding-inline:10px;gap:5px;font-size:.79rem}
+ #pilotText{display:none}
+ body:not(.sim) #legend{bottom:81px;left:12px;font-size:.65rem}
+}
+@media(max-height:656px),(max-width:760px){body.inspect #sights{display:none}}
+@media(max-height:540px){
+ #sights{display:none}
+ body:not(.inspect) #navigation{display:flex;left:12px;right:auto;bottom:28px}
+ body.sim:not(.inspect) #navigation{bottom:94px}
+ #pilot,#help,#cabBack span,#cabBadge svg,#cabPedals kbd,#approach span{display:none}
+ .cabHeader{grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) auto;gap:7px;top:8px}
+ .cabLine,.cabTime,.cabStop{height:48px;min-height:0;border-radius:11px}
+ .cabTime{gap:2px;padding:0 5px}
+ .cabStop{grid-column:auto;grid-row:1;grid-column-start:2;padding:4px 10px 8px}
+ #cabNext,#cabType,#cabSource{font-size:.51rem}
+ #cabClock,#cabName,#cabEnd,#cabGap{font-size:.84rem}
+ #cabOptions{top:60px;max-height:calc(100% - 68px)}
+ #cabStatus{top:65px;font-size:.72rem}
+ #driveControls{bottom:29%;padding:2px;gap:3px}
+ #driveControls button,#driveControls select,#rateBox{min-height:32px;height:32px;font-size:.75rem}
+ #cabDial,#cabRadar,#cabDisplay,#cab.isBus #cabDisplay,#cab.manual :is(#cabDial,#cabRadar,#cabDisplay){bottom:10%}
+ #cabDial{width:16vh;left:28%}
+ #cabRadar{width:11vw;height:13vh;left:71%}
+ #cabDisplay{width:25%}
+ #cabSpeed{font-size:5.5vh}
+ #cabHead,#cabDial small{font-size:2.4vh}
+ #cabAction{font-size:3.9vh}
+ #cabEta{font-size:2.8vh}
+ #cabPedals{bottom:3%;left:1%;right:1%}
+ #cabPedals button{width:17%;min-height:12vh}
+ #cabCopy{display:none}
+}
+#cabSection{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cabStop:focus-within{outline:2px solid var(--route);outline-offset:2px}
+.cabStop>svg{flex-shrink:0;color:var(--route)}
+.cabStop>div{flex:1}
+#cabVisit{width:62%;max-width:185px}
+#roadLabel{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--gap) + 90px);max-width:70%;color:#f3f8ff;background:#0d2136e8;border:1px solid #d5f3ff69;box-shadow:0 3px 14px #0002,inset 0 0 0 3px #102e4c;pointer-events:none;align-items:center;gap:8px;font-size:.84rem;font-weight:750;border-radius:9px;padding:7px 14px;letter-spacing:.01em}
+#roadLabel:not([hidden]){display:flex}
+#roadLabel svg{color:var(--route);flex-shrink:0}
+#roadName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cab:has(#cabStatus:not([hidden])) #roadLabel{display:none}
+#cabOptions select{min-width:0}
+#cab .cabStop{max-height:88px}
+@media(min-height:541px) and (max-width:760px),(min-height:541px) and (max-aspect-ratio:103/100){
+ #roadLabel{top:calc(var(--gap) + 154px);font-size:.77rem;padding:6px 11px;max-width:86%}
+}
+@media(max-height:540px){
+ #roadLabel{top:62px;font-size:.7rem;padding:4px 10px}
+ #cab .cabStop{gap:4px}
+}
+#cab.loadingStreets :is(#driveControls,#cabDisplay,#cabDial,#cabRadar,#cabOptions,.cabChoose,.cabStop,.cabTime){visibility:hidden}
+#cab #cabSight{position:absolute;top:calc(var(--gap) + 77px);right:var(--gap);min-height:36px;border-radius:11px;background:#102338f5;box-shadow:0 3px 12px #001c3330;border:1px solid #d5f3ff69;color:white;font-size:.81rem;font-weight:750;padding:7px 12px;gap:8px;max-width:31%;white-space:nowrap;overflow:hidden}
+#cabSight[hidden]{display:none}
+#cabSight span{overflow:hidden;text-overflow:ellipsis}
+#cabSight svg{color:var(--route);flex-shrink:0}
+#cab #cabSight:hover,#cab #cabSight[aria-pressed=true]{background:#244357;border-color:var(--route)}
+@media(max-width:760px),(max-aspect-ratio:103/100){
+ #cab #cabSight{top:calc(var(--gap) + 190px);right:50%;transform:translateX(50%);max-width:86%;padding:5px 10px;font-size:.76rem;min-height:33px}
+}
+@media(max-height:540px){
+ #cab #cabSight{top:62px;right:var(--gap);transform:none;max-width:28%;padding:4px 8px;min-height:27px;font-size:.7rem}
+ #roadLabel{max-width:38%}
+}

@@ -1,0 +1,25 @@
+{
+ "id":"/",
+ "name":"EuskaMugi 3D · Transporte en directo",
+ "short_name":"EuskaMugi 3D",
+ "description":"Viajes puerta a puerta entre Vitoria-Gasteiz, Bilbao, Donostia y Arrasate, con horarios, transbordos y seguimiento.",
+ "lang":"es",
+ "start_url":"/",
+ "scope":"/",
+ "display":"standalone",
+ "theme_color":"#12637a",
+ "background_color":"#e2f5ee",
+ "icons":[
+  {"src":"/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ],
+ "shortcuts":[
+  {"name":"Horarios por zona","url":"/horarios.html","icons":[{"src":"/icon-192.png","sizes":"192x192"}]},
+  {"name":"Puerta a puerta","url":"/viaje.html","icons":[{"src":"/icon-192.png","sizes":"192x192"}]},
+  {"name":"Bilbao 3D","url":"/viaje.html?ciudad=bi","icons":[{"src":"/icon-192.png","sizes":"192x192"}]},
+  {"name":"Donostia 3D","url":"/viaje.html?ciudad=ss","icons":[{"src":"/icon-192.png","sizes":"192x192"}]},
+  {"name":"Mapa interurbano","url":"/conexiones.html?mapa=1","icons":[{"src":"/icon-192.png","sizes":"192x192"}]},
+  {"name":"Horarios de conexiones","url":"/conexiones.html","icons":[{"src":"/icon-192.png","sizes":"192x192"}]}
+ ]
+}

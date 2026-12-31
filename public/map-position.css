@@ -1,0 +1,123 @@
+/* Map actions use the same accessible name on the city, route and connections views. */
+#findMe,#netTools #findMe,#right #findMe{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ border-radius:13px;border:1px solid #cbdfe1;color:#143e53;background:#f5fbfa;
+ box-shadow:0 3px 14px #15465336;font-weight:750;font-size:.865rem;
+ min-height:42px;padding:0 12px;white-space:nowrap;cursor:pointer;touch-action:manipulation
+}
+#findMe svg,#right #findMe svg,#netTools #findMe svg{color:#007563;display:block;width:21px;height:21px;flex-shrink:0}
+#findMe:hover,#netTools #findMe:hover,#right #findMe:hover{background:#d4f1ea;color:#143e53}
+#findMe:focus-visible,.followActions button:focus-visible,.positionPreview button:focus-visible{outline:3px solid #ffcc78;outline-offset:3px}
+#findMe[aria-busy=true]{cursor:progress;opacity:1}
+#findMe[aria-busy=true] svg{display:none!important}
+#findMe[aria-busy=true]:before{content:'';width:16px;height:16px;border:2px solid #cbdfe1;border-top-color:#98ffe7;border-radius:50%;animation:positionSpin .9s linear infinite}
+@keyframes positionSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#findMe[aria-busy=true]:before{animation:none}}
+#right #findMe{width:auto;height:44px}
+body.inspect #right #findMe{width:45px;padding:0}
+body.inspect #right #findMe span{display:none}
+#chart,.netSpace{container-type:inline-size}
+#cities29 #findMe{height:44px}
+#netTools #findMe{min-height:41px}
+#tripBar #centerTrip{flex:0 0 42px;min-width:42px;padding:0}
+#centerTrip[hidden],.locationInfo[hidden],.whereAmI[hidden]{display:none!important}
+@container(max-width:565px){
+ #cities29 #findMe,#netTools #findMe{padding:0;min-width:41px;width:41px}
+ #findMe span{display:none}
+ #cities29 #mapCities button{padding-inline:4px}
+}
+@container(max-width:410px){
+ #cities29 #mapCities button{font-size:.77rem;padding-inline:3px}
+ #cities29 #light29{width:74px;padding-inline:2px;font-size:.77rem}
+ #netTools{gap:4px}
+ #netTools #light29{width:70px;font-size:.77rem;padding:0 2px}
+ #netTools button:not(#findMe){padding-inline:8px;gap:4px}
+ #netTools button:not(#findMe) svg{display:none}
+}
+@container(max-width:350px){
+ #cities29 #mapCities button{font-size:.72rem;padding-inline:2px}
+ #cities29 #light29{max-width:68px}
+ #cities29{gap:3px}
+ #cities29 #findMe{min-width:36px;width:36px}
+ #netTools button:not(#findMe){padding-inline:5px}
+}
+@media(min-width:761px) and (min-height:701px){
+ body:not(.inspect) #right #findMe{align-self:flex-end;width:max-content;margin-left:-65px}
+}
+@media(max-width:760px),(max-height:700px){
+ #right #findMe{width:42px;height:42px;padding:0}
+ #right #findMe span{display:none}
+}
+@media(max-height:700px){
+ #right{gap:5px}
+ #right #findMe{width:40px;height:40px;min-height:40px}
+}
+@media(max-height:565px){
+ #right{max-height:calc(100dvh - 100px);overflow-y:auto;scrollbar-width:none}
+ #right>*{flex-shrink:0}
+}
+.locationInfo{
+ position:absolute;z-index:10;left:50%;top:80px;transform:translateX(-50%);
+ padding:11px 16px;border:1px solid #57b6b0;background:#fffefa;color:#143e53;
+ border-radius:13px;font-size:.88rem;font-weight:650;text-align:center;line-height:1.45;
+ width:max-content;max-width:min(370px,calc(100% - 115px));pointer-events:none;box-shadow:0 4px 20px #15465336
+}
+.locationInfo.failed{color:#975011;border-color:#ffc777}
+#viewer>.locationInfo{top:auto;bottom:112px}
+.netSpace .locationInfo{top:auto;bottom:58px}
+@container(max-width:450px){.locationInfo{top:65px;font-size:.8rem;padding:8px 10px}}
+.whereAmI{
+ position:absolute;top:0;left:0;pointer-events:none;z-index:1;--diameter:38px
+}
+.whereAmI:before,.whereAmI:after{
+ content:'';position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none
+}
+.whereAmI:before{width:var(--diameter);height:var(--diameter);background:#ebf5f6;border:1.5px solid #cbdfe1}
+.whereAmI:after{width:16px;height:16px;background:#c5dfe6;border:3px solid white;box-shadow:0 0 0 1px #15465336,0 2px 6px #15465336}
+.leaflet-marker-icon.pointHere{background:none;border:none;pointer-events:none}
+.followActions{display:flex;align-items:center;gap:7px;margin:12px 0 6px;flex-wrap:wrap}
+.followActions button{background:#eaf5f6;color:#143e53;border:1px solid #cbdfe1;border-radius:11px;min-height:42px;flex:auto;font-weight:700;font-size:.85rem;padding:8px;gap:5px}
+.followActions button:first-child{background:#61edbf;color:#007563;border-color:#61edbf}
+.followActions button:hover{filter:brightness(1.09)}
+.followHint,#urbanSelection .followHint{display:block;color:#4a6977;font-size:.8rem;line-height:1.5;margin:6px 0 8px}
+dialog.positionPreview{padding:0;background:#fffefa;color:#143e53;border:1px solid #cbdfe1;border-radius:19px;width:min(680px,95vw);max-height:94dvh;margin:auto;overflow:auto;box-shadow:0 16px 70px #15465336}
+dialog.positionPreview[open]{display:block}
+.positionPreview::backdrop{background:#061225aa}
+.positionPreview header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 15px}
+.positionPreview header button{border:1px solid #cbdfe1;background:#eaf5f6;color:#007563;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 11px;font-size:.85rem;font-weight:650;min-height:40px;cursor:pointer}
+.positionPreview p{margin:0;padding:12px 15px;color:#4a6977;font-size:.89rem;line-height:1.4}
+.positionPreview .myMap{height:min(56dvh,520px);width:100%;isolation:isolate}
+.positionPreview .myMap .leaflet-control-attribution{font-size:11px}
+/* Let drags start in the gaps between floating map tools. */
+#right{pointer-events:none}
+#right>*{pointer-events:auto}
+#map,#fleetCanvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain}
+@media(max-width:760px),(max-height:510px){
+ body.sim.inspect #right{bottom:auto}
+ body.inspect #right{max-height:calc(50dvh - 81px);overflow-y:auto;scrollbar-width:none}
+ body.inspect #right>*{flex-shrink:0}
+}
+@media(max-height:510px) and (min-width:540px){
+ body.inspect #right{max-height:calc(100dvh - 110px)}
+ body.sim #right{bottom:auto}
+}
+
+.leaflet-marker-icon.pointHere>span{
+ position:absolute;display:flex;align-items:center;justify-content:center;top:17px;left:-60px;min-height:44px;
+ width:120px;color:#007563;background:#f5fbfa;border:1px solid #cbdfe1;border-radius:12px;
+ font:750 14px Nunito,Manrope,system-ui,sans-serif;pointer-events:auto;box-shadow:0 3px 14px #15465336
+}
+.leaflet-marker-icon.pointHere:focus-visible span{outline:3px solid #ffd389}
+@media(max-width:760px),(max-height:510px){
+ #viewer>.locationInfo,.urbanMode #chart>.locationInfo{
+  right:auto;left:12px;transform:none;max-width:calc(100% - 112px);
+  font-size:.8rem;line-height:1.35;padding:9px 10px
+ }
+ #viewer>.locationInfo{bottom:calc(var(--tools,100px) + 4px)}
+ .urbanMode #chart>.locationInfo{top:auto;bottom:calc(88px + env(safe-area-inset-bottom))}
+ .urbanMode.sim #chart>.locationInfo{bottom:calc(154px + env(safe-area-inset-bottom))}
+}
+@media(max-height:510px){
+ .urbanMode #chart>.locationInfo,.urbanMode.sim #chart>.locationInfo,#viewer>.locationInfo{top:auto;bottom:calc(88px + env(safe-area-inset-bottom));max-width:calc(100% - 195px)}
+ body.sim #viewer>.locationInfo{bottom:var(--tools,100px)}
+}

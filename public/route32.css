@@ -1,0 +1,105 @@
+/* A single address form for the active city and the regional planner. */
+.cityTrip .tnav,.cityTrip #mapCities,.cityTrip #legend27{display:none!important}
+#chart.picking #fleetCanvas{cursor:crosshair}
+#tripBar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#tripBar button{display:inline-flex;align-items:center;min-height:40px;gap:7px;padding:7px 9px;color:#4a6977;font-size:.86rem;border-radius:11px}
+#tripBar #backCity{color:var(--mint);padding-left:0}
+#backCity span{font-size:1.75rem;line-height:.75;transform:translateY(-1px)}
+#territoryTrip{background:#f5fbfa}
+#tripBar button:hover,#moreTrip summary:hover{color:#143e53}
+.travel h1#planTitle{font-size:clamp(1.46rem,1.75vw,1.78rem);letter-spacing:-.045em;line-height:1.18;margin:0 0 18px}
+.terminals{padding:1px 57px 1px 14px}
+.terminals i{display:grid;place-items:center;background:#0a947b;border:0;width:22px;height:22px;color:#143e53;font-style:normal;font-size:.8rem;font-weight:850}
+.terminals i.endDot26{background:#c5a5ff;border-radius:7px}
+.terminals .startDot:after{left:10px;top:27px;height:32px}
+.terminals label{gap:10px}
+.terminals label.isCurrent{color:var(--mint)}
+.terminals label.isCurrent:nth-child(2){color:#684d98}
+.terminals label:focus-within i{box-shadow:0 0 0 4px #58edc021}
+.terminals:focus-within{border-color:#cbdfe1}
+.terminals input{background:none;border:0;padding:0;outline:0}
+#reverse{border-radius:50%;height:42px;width:42px}
+#quick{margin:10px 0 15px;gap:7px}
+#quick button{min-height:42px;font-size:.84rem;gap:6px;flex:auto;padding-inline:6px}
+#quick button svg{flex:none;color:#007563}
+#quick:has(#myHouse:not([hidden])) button{font-size:.77rem;padding-inline:4px;gap:4px}
+#moreTrip{margin-bottom:4px}
+#moreTrip summary{width:fit-content;padding:9px 0;font-size:.86rem;font-weight:650;color:#4a6977}
+#moreTrip .pair{margin:3px 0;align-items:center}
+.cityTrip #moreTrip .pair{grid-template-columns:1fr}
+#moreTrip .flat{padding:10px 0;gap:8px}
+#moreTrip input[type=checkbox]{width:19px;height:19px}
+#moreTrip #homeOptions{margin:0}
+#go{margin-top:8px;gap:9px}
+#shortcuts26{margin-top:19px}
+#placesTitle{font-size:.92rem;margin:10px 0 13px;color:#4a6977}
+#quickCities button{font-size:.86rem;line-height:1.28;text-align:left;overflow-wrap:anywhere;min-height:49px;padding:10px;gap:7px}
+#quickCities svg{width:17px;flex:none}
+#suggestions button.address{padding:12px 9px;border-radius:9px}
+#suggestions button.address:hover,#suggestions button.address:focus-visible{background:#d4f1ea}
+#suggestions .address svg{flex:none;color:#007563}
+#suggestions h3{margin-top:0;font-size:.95rem;color:#143e53}
+#suggestions p{font-size:.92rem;line-height:1.55;color:var(--soft)}
+#stage:has(#inputForm:not([hidden])) #chart:not(.picking) #cities29 #findMe{display:none}
+#itinerary{margin-top:13px}
+#compareRoutes{margin-top:9px}
+#compareTitle{color:var(--mint);font-size:.92rem;padding:10px 0}
+#itOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:visible;margin:0 0 7px;padding:2px 0}
+#itOptions .option26{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;border-radius:11px;line-height:1.35;overflow-wrap:anywhere}
+#itOptions .option26 b{font-size:.92rem}
+#itOptions .option26[aria-pressed=true] b{color:#007563}
+#itOptions .option26 span{font-size:.8rem;color:var(--soft)}
+#itOptions .option26 span:first-of-type{color:#143e53;font-weight:700}
+#chain .routeStep{display:block;min-width:0;margin-left:8px;padding-left:19px}
+#chain .stepTimes b{white-space:nowrap}
+#chain .rideTitle{min-height:33px;margin-top:-3px}
+#chain .routeStep:before{top:9px}
+#chain summary{padding:5px 0}
+#chain .live26{min-height:37px;gap:6px}
+#itineraries .back26{padding-top:5px}
+#itineraries #queryTitle h2{line-height:1.35}
+@media (max-width:735px) and (min-height:531px),(max-width:539px){
+ body:not(.urbanMode) #stage:not(.folded) #chart{flex-basis:32%}
+ body:not(.urbanMode) #stage:not(.folded):has(#itineraries:not([hidden])) #chart{flex-basis:37%}
+ body:not(.urbanMode) #stage:not(.folded).formFocus #chart{flex-basis:15%}
+ #stage.formFocus :is(#cities29,#tools,#osm,#planTitle){display:none}
+ #stage:not(.folded) #tools{display:flex;top:auto;bottom:24px;right:9px;gap:4px}
+ #stage:not(.folded) #tools button{min-width:36px;width:36px;height:37px}
+ #stage:not(.folded) #tour29{top:9px;bottom:auto;left:auto;right:9px;height:42px}
+ #stage:not(.folded):has(#tour29:not([hidden])) #mapCities{display:none}
+ #stage.folded #tour29{bottom:80px}
+ #stage:not(.folded) #turn{display:none}
+ #tripBar{margin:-3px 0 5px}
+ #tripBar button{min-height:35px;font-size:.8rem}
+ .travel h1#planTitle{font-size:1.3rem;margin-bottom:11px}
+ .terminals label{padding-block:6px}
+ .terminals .startDot:after{height:25px}
+ .terminals input{font-size:16px}
+ #quick{margin:7px 0 10px;gap:5px}
+ #quick button{min-height:40px}
+ #moreTrip summary{padding:7px 0}
+ .pair{margin-bottom:5px}
+ .pair select{margin-top:3px;min-height:40px;font-size:.85rem}
+ #go{margin-top:5px;min-height:45px}
+ #shortcuts26{margin-top:14px}
+ #quickCities button{padding:9px 8px}
+ #stage.formFocus #foldSheet{height:15px}
+}
+@media(max-height:550px) and (max-width:735px){
+ #stage.formFocus #chart{display:none}
+ #stage.formFocus #tripBar{display:none}
+ #stage.formFocus .terminals label{padding-block:3px}
+ #stage.formFocus #quick{margin-block:5px}
+}
+@media(max-width:380px),(max-height:530px) and (max-width:810px){
+ #quick:has(#myHouse:not([hidden])) button{font-size:.74rem;gap:3px}
+ #quick:has(#myHouse:not([hidden])) #myHouse svg{display:none}
+ #tripBar button{padding-inline:6px}
+ #stage:not(.folded) #tour29{padding-inline:9px}
+ #quickCities button{font-size:.8rem}
+}
+@media(max-width:345px){
+ #quick:has(#myHouse:not([hidden])) svg{display:none}
+ #tripBar button{font-size:.74rem}
+ #stage:not(.folded):has(#tour29:not([hidden])) #findMe{display:none}
+}

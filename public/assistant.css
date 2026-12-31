@@ -1,0 +1,57 @@
+#advisor{top:var(--edge);right:calc(var(--edge) + 394px);height:54px;padding:0 15px;gap:10px;font-size:.86rem;border-radius:16px}
+#advisor:hover,.contextRow:hover{background:#d4f1ea}
+#advisor span,#advisor i,.contextHero>div,.sky span,.advice small{display:flex;align-items:center;gap:7px}
+#advisor span{color:#975011}#advisor b{font-weight:770}
+#advisor i{border-radius:8px;justify-content:center;min-width:20px;height:20px;background:#ffca88;color:#975011;font-size:.75rem;font-style:normal;padding-inline:4px}
+#advisor>svg{color:var(--mint)}
+body.planning #advisor,body.inspect #advisor{display:none}
+.contextHero,.advice{background:linear-gradient(140deg,#e2f7ef,#f7fcfb 85%);border:1px solid #cbdfe1;border-radius:14px;padding:13px 15px}
+.contextHero b{font-size:1.04rem;letter-spacing:-.02em}
+.contextHero small{margin-top:5px;color:#4a6977;font-size:.82rem}
+.contextHero svg{color:#975011}
+.contextHero .sky{justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid #d9e8e9;font-size:.72rem;color:var(--muted)}
+.sky span{color:var(--ink);font-weight:750;font-size:.8rem}
+.horizon{display:grid;grid-template-columns:repeat(5,1fr);margin:12px 0 0;text-align:center}
+.horizon span{font-size:.73rem;color:#4a6977}.horizon b{display:block;color:#143e53;margin-top:4px;font-size:.9rem}.horizon small{font-size:.72rem;color:#176681}
+.contextRow{width:100%;text-align:left;justify-content:flex-start;padding:11px 1px;border-bottom:1px solid var(--border);font-size:.84rem;line-height:1.4;gap:10px}
+.contextRow span{flex:1;overflow-wrap:anywhere}
+.contextRow i{background:#ffe9e8;color:#975011;width:32px;height:32px;border-radius:10px;display:grid;place-items:center}
+.contextRow.event i{background:#eaf5f6;color:#684d98}.contextRow>svg{color:var(--muted);flex-shrink:0}
+.contextRow small{font-size:.76rem;font-weight:550;margin-top:3px}
+#detail .fine,#detail .dataState p,.changes{font-size:.77rem;line-height:1.55;color:#4a6977;margin:8px 0}
+#detail .fine a.source{display:inline}
+.changes button,.advice a,#detail .warn a{color:var(--mint);font-size:inherit}
+.changes b{color:#143e53;margin-right:5px}
+.dataState span{float:right;color:#143e53}
+.backContext{font-size:.82rem;color:var(--mint);padding:4px 0 12px}
+.advice{margin:8px 0 12px;background:linear-gradient(140deg,#e2f7ef,#f7fcfb 85%);border-color:#cbdfe1;color:#143e53}
+.advice small{font-size:.78rem;color:#007563;font-weight:760}
+.advice strong{display:block;font-size:1.31rem;letter-spacing:-.035em;margin:4px 0}
+#jResults .advice p{font-size:.81rem;line-height:1.53;margin:4px 0;color:#143e53}
+.advice>div,.advice summary{font-size:.73rem;line-height:1.45;color:#4a6977;margin-top:6px}
+.advice summary{cursor:pointer;color:#007563;font-weight:720}
+@media(min-width:761px) and (max-width:968px){#advisor{left:calc(var(--panel) + 28px);right:auto;padding-inline:10px;gap:6px}#advisor>svg,#advisor span{display:none}#advisor i{display:none}#advisor{padding-inline:7px}}
+@media(max-width:760px),(max-height:510px){
+ #advisor{top:74px;right:auto;left:62px;height:44px;font-size:.81rem;gap:7px;padding:0 11px;border-radius:12px}
+ #mobileInfo,body:not(.inspect) #mobileInfo{display:none}
+ #quickMob,body:not(.inspect) #quickMob{top:74px;height:44px}
+ #quickPlan,body.sim #quickPlan{display:flex;top:74px;height:44px}
+ body.inspect #quickPlan{display:none}
+ body.sim #reason:not([hidden]){left:12px;right:auto;top:126px;max-width:calc(100% - 24px)!important}
+ body:has(#panel:not([hidden]) .contextHero) #panel{max-height:min(65%,625px)}
+ body.sim:has(#panel:not([hidden]) .contextHero) #panel{max-height:min(56%,580px)}
+ #advisor>svg{display:none}
+}
+@media(min-width:761px) and (max-width:825px){#advisor{top:calc(var(--edge) + 66px)}body.sim #advisor{top:calc(var(--edge) + 108px)}}
+@media(max-width:350px){#advisor span{display:none}}
+@media(max-height:540px){#advisor{top:72px;left:65px}#quickPlan,body.sim #quickPlan{right:74px}body.sim #reason:not([hidden]){top:125px}#right{bottom:auto!important}#modes{max-width:340px}}
+@media(max-height:510px) and (min-width:761px){#advisor{top:12px;left:80px}}
+@media(max-width:370px) and (max-height:540px){#advisor{left:57px}#advisor span{display:none}}
+
+.ownBikeTip{margin:8px 0 4px;padding:8px 9px;width:100%;border-radius:8px;font-size:.78rem;color:#007563;background:#dcf7ee}
+@media(max-width:445px){
+ #journey .lineOptions:has(#atTime:not([hidden])) #when{flex:1;min-width:125px;font-size:.73rem}
+ #journey .lineOptions #atTime{width:101px;min-width:91px}
+ #journey .lineOptions #jDate{flex:1;max-width:28%}
+ #journey .lineOptions #onDay{padding-inline:3px}
+}

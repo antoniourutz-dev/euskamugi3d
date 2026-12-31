@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12637a">
+<title>EuskaMugi 3D · Red de transporte en directo</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/bizi.svg" type="image/svg+xml">
+<script>
+ // Open the network itself, including links saved from the earlier city picker.
+ const q=new URLSearchParams(location.search),city=q.get('ciudad'),group=q.get('modo');
+ if(group&&group!=='all'&&!q.has('capa')&&!q.has('lineas')){
+  if(['rail','bike','taxi'].includes(group)){q.set('capa',group);q.set('capas',group)}
+  else q.set('lineas',group)
+ }
+ for(const key of ['modo','maqueta','sim','simulation','simulacion'])q.delete(key);
+ const tail=(q.size?'?'+q:'')+location.hash;
+ if(city==='bi'||city==='ss')location.replace('/viaje.html'+tail);
+ else location.replace('/mapa.html'+tail);
+</script>
+</head><body style="background:#e2f5ee"><noscript>Activa JavaScript para consultar el mapa de EuskaMugi 3D.</noscript></body></html>

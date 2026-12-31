@@ -1,0 +1,232 @@
+@font-face{font-family:Nunito;src:url('/lib/nunito-700Bold.woff') format('woff');font-weight:400 1000;font-display:swap}
+:root{--deep:#12627b;--petrol:#143e53;--leaf:#007665;--paper:#fffefa;--relief:0 4px 0 #c4dce1,0 8px 0 -1px #16445d56,0 12px 24px #123e5a36;--plate:#fffefa;--mint:#007865;font-family:Nunito,Manrope,system-ui,sans-serif}
+html body{font-family:Nunito,Manrope,system-ui,sans-serif}
+.homeBizi{display:flex;align-items:center;transition:transform .2s}
+.homeBizi:hover{transform:rotate(-5deg) scale(1.09)}
+.vignette{background:linear-gradient(to bottom,#0e496424,transparent 14%,transparent 76%,#174b5636);box-shadow:inset 0 0 74px #0f444927}
+#loading{background:#e2f5ee;color:var(--petrol)}
+#loading small{color:#346273}#loading span{background:#bddcd6;height:5px}#loading span:before{background:#11b9a2;height:5px}
+#right .bearing button,#right .bearing #north span,#right #findMe svg,#legend .estimate,#cityHud #sky28,#cityHud #sky28 svg,#urbanList .group30 button:first-child svg{color:#14536a}
+#right .bearing button:hover,#right #findMe:hover,#expand:hover,#cityHud #sky28:hover{background:#d6f1ed;color:var(--petrol)}
+#legend .estimate{border-color:var(--petrol)}
+#cityHud #sky28,#cityHud #expand,#viewer #expand{background:#fffefa;color:var(--petrol)}
+#cityHud #expand span,#viewer #expand span{color:#007361}
+#layerBody .lineManage,#urbanList .lineManage{background:#fffefa;border-color:#cfe6e2}
+#layerBody .lineManage button,#urbanList .lineManage button{color:#006e64}
+#layerBody .lineManage button:hover,#urbanList .lineManage button:hover{background:#d5f3ed;color:#00665d}
+#legend .station{background:#fff;border:2px solid #163b53}
+#loading em{color:#008e7c}
+#layers,.urbanMode #side,#modes,#advisor,#viewer #right>.surface,#cityHud #right>.surface,#legend,#navigation,#expand,#quickMob,#sky28,#findMe,#light29{
+ --ink:#143e53;--muted:#4b6a78;--line:#dbe9e9;--mint:#007865;--border:#cde2e4;--plate:#fffefa;
+ background:var(--paper);color:var(--ink);box-shadow:var(--relief);border-color:#ffffffe3;backdrop-filter:none;color-scheme:light
+}
+:is(#layers,.urbanMode #side){border-radius:24px}
+:is(#layers,#urban) .brand h1{font-size:1.55rem;color:var(--petrol);letter-spacing:-.05em}
+:is(#layers,#urban) .brand em{color:#00a88c}
+:is(#layers,#urban) .icon,.summary button,#expand span,#advisor span,#advisor svg,#legend span,#modes :is(small,time),.mapbuttons .surface button,.mapbuttons .surface b,#legend,#navigation a,#navigation button,#light29 option{color:var(--petrol)}
+:is(#layers,#urban) .search{background:#eaf4f5;box-shadow:inset 0 0 0 1px #cee4e6}
+:is(#layers,#urban) .search input,:is(#layers,#urban) .search input::placeholder,:is(#layers,#urban) kbd{color:#426374}
+:is(#layers,#urban) #shortcuts button{background:#e7f2f2;color:#17637b}
+:is(#layers,#urban) #shortcuts #plan,#quickPlan{color:#532c07;background:linear-gradient(#ffb441,#ff9023);box-shadow:0 3px 0 #cf5e0e;text-shadow:none}
+:is(#layers,#urban) #shortcuts #plan:hover,#quickPlan:hover{filter:saturate(1.2)}
+:is(#layers,#urban) .zoneLinks :is(a,button,#openTerritory),:is(#layers,#urban) :is(.cities27,#otherCities) a{background:#dbf6ed;color:#086958}
+:is(#layers,#urban) :is(.cities27,#otherCities) a{background:#e5f1f5;color:#165674}
+:is(#layers,#urban) :is(#tabs,#mode28,#tabs27) button{color:#527684}
+:is(#layers,#urban) :is(#tabs,#mode28,#tabs27) button[aria-pressed=true]{color:var(--leaf);border-color:var(--leaf)}
+#lineDisplay{background:#e9f4f4;border-color:#cfe5e6}
+#lineDisplay button,#modes .segmented button{color:#3f6376}
+#lineDisplay button[aria-pressed=true],#modes .segmented button[aria-pressed=true]{background:var(--deep);color:white;box-shadow:inset 0 -2px 0 #084459}
+#modes #simulation[aria-pressed=true]{background:#ffcf74;color:#5a390a;box-shadow:inset 0 -2px 0 #eaac54}
+#layerBody .family30,#urbanList .group30{color:var(--petrol);background:#e6f4f2;border-color:transparent}
+#layerBody .family30 small,#urbanList .group30 small,.summary small{color:#466972}
+:is(#layerBody,#urbanList) :is(.family30,.group30) button[data-onlygroup]{color:#007361}
+:is(#layerBody,#urbanList) :is(.family30,.group30) button[data-group]{color:#19586a;background:#fff;border:1px solid #cce2e5}
+:is(#layerBody,#urbanList) :is(.family30,.group30) button[data-on=true]{color:white;background:#14756b}
+#layerBody .lineName,#urbanList .lineName b,#layerBody .lineName b,#urbanList .lineName{color:var(--petrol)}
+:is(#urbanList,#layerBody) .route .pic{background:color-mix(in srgb,var(--c) 31%,white);color:color-mix(in srgb,var(--c) 36%,#072c43)}
+:is(#urbanList,#layerBody) .route:hover,#right .surface button:hover,#navigation :is(a,button):hover,#layers .icon:hover{background:#ddf4ed;color:var(--leaf)}
+.toggle[aria-checked=false]{background:#afc5ce}
+.toggle[aria-checked=false]:after,.toggle:after{background:white}
+#layers .summary,#urban .summary{background:#f3f9f8}
+#navigation #showFleet,#navigation [data-install],#right #findMe,#right #sights{color:#047565}
+:is(#layers,#urban) :is(#mobBody,#mobility28,#results,#urbanResults,#sources26,#visible29,.areaControl,#route27,.moreLines){--mint:#007865;--ink:#143e53;--muted:#4a6977;--line:#d7e8e8;color:var(--ink);background-color:var(--paper)}
+#urban .areaControl{border-radius:11px}
+#urban #sources26{color:var(--muted);background:#eff7f7}
+#right #light29{background:#fffefa;color:var(--petrol)}
+#layers button:focus-visible,#urban button:focus-visible,#modes button:focus-visible{outline:3px solid #1f83ba;outline-offset:-3px}
+#dialog,.tnav,#journey,#panel,#urbanSelection,body:not(.urbanMode) #side{background:var(--paper);color:var(--petrol)}
+#dialog,.tnav,#journey,#panel,#urbanSelection{border-radius:20px}
+#journey .journeyHead{background:#fffefa;color:#143e53}
+#journey .journeyHead :is(button,span){color:var(--leaf)}
+#journey #jForm .ends>div,#inputForm .terminals{background:#fffefa;color:var(--petrol);border-color:#b7d3de}
+#journey .ends>div button,#inputForm .terminals label{color:#007865}
+#journey .ends input,#inputForm .terminals input{color:var(--petrol)}
+#journey .ends input::placeholder,#inputForm .terminals input::placeholder{color:#527684}
+#journey .goBar button:first-child,#inputForm #go{background:linear-gradient(#ffb441,#ff9023);color:#532c07;box-shadow:0 3px 0 #c0580a;text-shadow:none;font-size:1rem}
+body:not(.urbanMode) #side:has(#inputForm:not([hidden])){background:linear-gradient(#e2f8f2,#fffefa 42%)} 
+@media(max-width:760px){#layers,.urbanMode #side{border-radius:21px 21px 0 0}#modes{border-radius:15px}}
+
+/* The ride is an alternate camera on the geographical canvas. */
+.bus26 canvas{position:absolute;right:calc(100% - 4px);top:-5px;width:47px;height:34px;filter:drop-shadow(0 2px 2px #092b4d52);pointer-events:none}
+#viewer .rideOpen,#cityHud .rideOpen,.rideHud button,.rideHud header,.rideHud .rideBar,.rideTools{display:flex;align-items:center;justify-content:center;gap:8px;font-family:Nunito,Manrope,system-ui,sans-serif;font-weight:800;border:0;color:#153f52;background:#fffefa;border-radius:20px;box-shadow:0 4px 0 #c6dddc,0 6px 0 #15445363,0 12px 24px #0c393e33}
+#viewer .rideOpen,#cityHud .rideOpen{position:fixed;left:calc(50% + 124px);bottom:86px;padding:10px 18px;font-size:15px;z-index:9;color:#fff;background:#057a70;border-radius:16px;box-shadow:0 4px 0 #02565d,0 7px 16px #163c4847;pointer-events:auto}
+body.sim #viewer .rideOpen,body.sim #cityHud .rideOpen{bottom:111px}
+#viewer .rideOpen:hover,#cityHud .rideOpen:hover{background:#00645e}
+.rideHud[hidden],#cityHud .rideOpen[hidden],#viewer .rideOpen[hidden],body:has(#journey:not([hidden])) .rideOpen,body.inspect .rideOpen,.isTrip .rideOpen,.rideHud button:disabled{display:none!important}
+body.ridingBizi :is(#viewer,#chart)>:not(#map,#sky,#loading,#credit,#cityHud),body.ridingBizi #cityHud>:not(#credit),body.ridingBizi #side,body.ridingBizi #legend27,body.ridingBizi #osm,body.ridingBizi #credit,body.ridingBizi .mapPosition{visibility:hidden!important;pointer-events:none!important}
+body.ridingBizi :is(#map,#sky,#chart){width:100%;height:100%;inset:0}
+.rideHud{position:fixed;inset:0;pointer-events:none;z-index:150;--gap:clamp(12px,2.4vw,27px);--head:calc(env(safe-area-inset-top) + var(--gap));--foot:calc(env(safe-area-inset-bottom) + 32px);font-size:16px}
+.rideHud button,.rideHud a,.rideTools,.rideHud .rideBar,.rideHud header{pointer-events:auto}
+.rideHud button{font-size:16px;cursor:pointer;min-height:44px;min-width:44px;border-radius:14px;transition:transform .14s,filter .14s}
+.rideHud button:hover{filter:brightness(.95);transform:translateY(-2px)}
+.rideHud button:focus-visible,.rideOpen:focus-visible{outline:3px solid white;outline-offset:5px}
+.rideHud button:active{transform:translateY(2px)}
+.rideHud header{position:absolute;top:var(--head);left:var(--gap);gap:17px;min-height:54px;padding:0 20px}
+.rideHud header a{text-decoration:none;color:#153f52;font-size:25px;letter-spacing:-.05em;line-height:1}
+.rideHud header b span{color:#009783}
+.rideHud header>span{padding-left:16px;border-left:2px solid #d5e8e4;color:#276179}
+.rideHud [data-do=exit]{position:absolute;right:var(--gap);top:var(--head);background:#fffefa;color:#153f52;min-height:53px;padding:0 19px;font-size:17px;border-radius:18px}
+.rideHud [data-do=exit] svg{color:#009783}
+.rideHud .rideTools{position:absolute;right:var(--gap);top:50%;transform:translateY(-50%);flex-direction:column;padding:4px;gap:2px}
+.rideHud .rideTools button{box-shadow:none;background:transparent}
+.rideHud .rideTools button:hover{background:#dcf6ec}
+.rideHud .rideTools button span{font-size:27px}
+.rideHud .rideBar{position:absolute;max-width:calc(100% - 24px);width:max-content;left:50%;transform:translateX(-50%);bottom:var(--foot);gap:11px;padding:10px 13px 12px 12px;border-radius:25px}
+.rideHud .rideBar button{background:#e2f6f1;box-shadow:0 3px 0 #aecfc9;color:#09685f;flex:none;width:50px;height:49px}
+.rideHud .rideBar [data-do=next]{color:#532c07;background:linear-gradient(#ffb441,#ff9023);box-shadow:0 4px 0 #c24f0a}
+.rideHud .rideSign{display:flex;align-items:center;gap:14px;min-width:0;margin-right:13px}
+.rideSign>b{background:#104c61;color:white;border-radius:15px;display:grid;place-items:center;min-width:53px;height:53px;padding:0 10px;font-size:20px}
+.rideSign>div{min-width:0;max-width:min(410px,46vw);text-align:left;line-height:1.35}
+.rideSign strong,.rideSign small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rideSign strong{font-size:19px;color:#143e53}
+.rideSign small{font-size:14px;color:#337368}
+.rideHud .rideNote{position:absolute;right:8px;bottom:env(safe-area-inset-bottom);font-size:11px;color:white;text-shadow:0 1px 2px #0e3451;background:#18384fa6;padding:2px 8px;border-radius:5px}
+@media(max-width:760px),(max-height:510px){
+ #viewer .rideOpen,#cityHud .rideOpen{bottom:auto!important;left:12px;top:130px;padding:9px 13px;font-size:13px}
+ .rideHud header{flex-direction:column;align-items:flex-start;gap:3px;padding:7px 14px;border-radius:15px}
+ .rideHud header a{font-size:20px}
+ .rideHud header>span{font-size:12px;border:none;padding:0}
+ .rideHud [data-do=exit]{min-height:47px;padding:0 13px;font-size:15px}
+ .rideHud .rideTools{top:35%;right:9px;padding:0}
+ .rideHud .rideBar{gap:7px;padding:9px 9px 11px 9px;width:calc(100% - 24px);max-width:425px;border-radius:20px}
+ .rideHud .rideSign{gap:9px;margin:0;flex:1}
+ .rideSign>div{max-width:none}
+ .rideSign strong{font-size:16px}
+ .rideSign small{font-size:11.5px;line-height:1.2;white-space:normal}
+ .rideSign>b{font-size:15px;min-width:39px;height:43px;padding:0 6px;border-radius:12px}
+ .rideHud .rideBar button{width:44px;height:43px}
+}
+@media(max-height:510px){.rideHud .rideTools{top:48%}.rideHud .rideBar{bottom:20px;left:12px;transform:none;width:auto}}
+
+/* Shared surfaces for selections, stop boards, the journey planner and dialogs. */
+:is(#panel,#urbanSelection,#journey,#dialog,#lines29,#cityServices,#zones,#pwaGuide,.positionPreview,.zoom28,#playback,#results,#urbanResults,#suggestions){
+ --plate:var(--paper);--ink:var(--petrol);--muted:#496875;--line:#d5e7e7;--border:#c8e0e1;--mint:var(--leaf);
+ color:var(--petrol);background:var(--paper);box-shadow:var(--relief);border:1px solid #fff;backdrop-filter:none;color-scheme:light
+}
+:is(#panel,#urbanSelection,#journey,#dialog,#lines29,#cityServices,#zones,#pwaGuide,.positionPreview){border-radius:23px}
+dialog::backdrop{background:#0b314771;backdrop-filter:blur(4px)}
+:is(#panel,#dialog,#urbanSelection,#journey,#zones,#lines29,#cityServices,#side,#layers,#regionalMap) :is(input,textarea,select){color:#153e51;color-scheme:light}
+:is(#panel,#dialog,#urbanSelection,#journey,#zones,#lines29,#cityServices,#side,#layers,#regionalMap) input::placeholder{color:#5a7584}
+:is(#panel,#dialog,#journey,#urbanSelection,#zones,#cityServices,#lines29) :is(h1,h2,h3,h4,b){color:var(--petrol)}
+#panel .head,#dialog .head,.urbanMode #urbanSelection .fleetHeading,#zones .zb-head,#cityServices header,#lines29 header{
+ background:linear-gradient(115deg,#ddf7ed,#effaf6 74%);border-bottom:1px solid #cfe7df;color:var(--petrol)
+}
+#panel .head{padding:16px 15px 15px 18px;gap:7px;flex-shrink:0}
+#headText h2,.urbanMode #urbanSelection .fleetHeading h3{margin:5px 0 0;font-weight:900;letter-spacing:-.025em;font-size:1.28rem;line-height:1.16;overflow-wrap:anywhere}
+#headText small{clear:both;color:#386b70;font-size:.81rem;line-height:1.35;padding-top:5px;margin:0}
+#headText .frow{color:#24665f;font-weight:800}
+:is(#panel,#dialog) .head .icon,.urbanMode #urbanSelection .closeCity,#zones .zb-head button,#lines29 header button{
+ color:#1b5b69;background:white;border:1px solid #d5e7e1;box-shadow:0 2px 0 #c6dfd8;border-radius:12px;min-width:34px;min-height:34px;flex:none;margin:0
+}
+:is(#panel,#dialog) .head .icon:hover,.urbanMode #urbanSelection .closeCity:hover{background:#c9f0e2}
+.urbanMode #urbanSelection{background:var(--paper);color:var(--petrol);border:1px solid #fff;border-radius:23px;padding:16px 18px 18px;box-shadow:var(--relief)}
+.urbanMode #urbanSelection .fleetHeading{margin:-16px -18px 11px;padding:17px 58px 15px 17px;display:flow-root}
+.urbanMode #urbanSelection .fleetHeading h3{padding:0}
+.urbanMode #urbanSelection .closeCity{right:13px;top:14px;z-index:2;width:35px;height:35px}
+#headText .fleetPortrait,#urbanSelection .fleetPortrait{float:right;display:block;width:79px;height:auto;max-width:34%;margin:1px -5px 0 3px;filter:drop-shadow(0 3px 1px #19475b20)}
+#detail{padding:15px 18px 18px}
+:is(#detail,#urbanSelection) .nextCall{margin:0 0 4px;padding:12px 14px 12px 23px;border:1px solid #d9eae8;background:#f1f8f8;border-radius:15px;position:relative}
+:is(#detail,#urbanSelection) .nextCall:before{content:"";position:absolute;left:8px;top:12px;bottom:12px;border-radius:6px;width:5px;background:#1cb095}
+:is(#detail,#urbanSelection) .nextCall small{display:block;color:#12695d;font-weight:800;font-size:.79rem}
+#detail .nextCall .big,#urbanSelection .nextCall b{display:block;padding:0;margin:3px 0 0;line-height:1.23;color:#153e53;font-weight:900;letter-spacing:-.023em;text-align:left;font-size:1.12rem}
+#urbanSelection .nextCall{margin:12px 0}
+:is(#detail,#urbanSelection) .metric{padding:10px 1px;align-items:center;font-size:.86rem}
+#detail .metric b{font-variant-numeric:tabular-nums;color:#143e53}
+#detail .metric span{color:#496676}
+#detail .followActions,#urbanSelection .followActions{display:grid;grid-template-columns:1fr 1.09fr;gap:9px;margin:14px 0 10px}
+:is(#detail,#urbanSelection) .followActions button{background:#e8f4f4;color:#19586a;font-weight:800;border:1px solid #cfe5e6;border-radius:13px;box-shadow:0 3px 0 #c6dee1;font-size:.83rem;padding:9px 5px}
+:is(#detail,#urbanSelection) .followActions button:first-child{background:linear-gradient(#139a83,#007964);border:1px solid #007960;color:white;box-shadow:0 3px 0 #00584e}
+:is(#detail,#urbanSelection) .followHint{display:block;font-size:.8rem;line-height:1.4;color:#4b6b78;margin:9px 1px 14px}
+#detail h3{font-size:.98rem;line-height:1.3;margin:17px 0 4px}
+#detail .entry,#results .item{border-bottom:1px solid #e1ecec}
+#detail .entry:hover,#results .item:hover,#urbanSelection .minor26:hover,.townItem:hover{color:#0b655b;background:#ebf8f3}
+#detail .entry strong{color:#007361}
+#detail .entry .stationDot{background:#fff;box-shadow:0 0 0 3px #e9f5f3;flex:none;width:12px;height:12px;border-width:3px}
+#detail .plain{background:#e6f4f1;color:#07695e;min-height:38px;border-radius:11px;padding:6px 10px;margin-top:8px}
+:is(#detail,#modalBody,#panel) :is(p,small,.source),#urbanSelection>small{color:#466573}
+:is(#detail,#urbanSelection,#dialog,#journey,#side) :is(.action,.go26),.connections .primary,#zones #zb-schedule,#lines29 footer [data-act="save"]{border:0;border-radius:12px;background:linear-gradient(#ffb441,#ff9023);box-shadow:0 3px 0 #d8690d;color:#532c07;text-shadow:none;font-weight:900}
+:is(#detail,#urbanSelection,#dialog,#journey,#side) .action svg,.connections .primary svg{color:inherit}
+:is(#detail,#urbanSelection,#dialog,#journey,#side) :is(.action,.go26):hover,.connections .primary:hover,#zones #zb-schedule:hover{filter:brightness(1.038)}
+:is(#urban,#layers,#journey,#side) :is(.svcLaunch,.minor26,.launchZones,#visible29){color:#10665f;background:#e2f4ef;border-radius:13px}
+#urban #visible29{background:#e1f4ef}
+#urban #visible29 b,#urban #visible29 svg,#urban #visible29 span{color:#126657}
+#mobility28 .layer30,#mobBody .layer30{background:#eff7f7;border:1px solid #d3e6e7;border-radius:14px;color:var(--petrol)}
+:is(#urban,#layers) .layer30:has([aria-pressed=true]){background:#d6f5e9;border-color:#76cfb4}
+#urbanList .moreLines,.areaControl{color:#136260}
+#grid28 .actions28 button:first-child,.actions28 button:first-child{background:#d1f6e8;color:#075e50}
+#lines29 .picks29 button,#cityServices .svcKinds button,#zones .zb-pages button{border-radius:12px}
+#credit,#osm,#mapCredits,.fm-credit{color:#123b51;background:#ffffffe3;text-shadow:none;padding:2px 5px;border-radius:6px}
+#geo :is(.town,.hubLabel){color:#123b51;text-shadow:0 0 3px white,0 0 4px white,0 0 7px white}
+#playback{background:#fffefa;color:#123e53}
+#playback #play{background:#ffbb56;color:#113e52}
+#playback :is(select,#speed,#chosen,.chosen){color:var(--petrol)}
+body.connections .mast,.tnav{border-bottom:1px solid #cce5e6;background:#fffefa;box-shadow:0 3px 0 #cbdfe052}
+body.connections :is(.options,.listPanel,.detail,.infoBlock,.sources,.nightGuide),.travel #side:not(.urbanMode){border-color:#d6e5e5}
+body.connections :is(.listPanel,.detail,.infoBlock,.sources,.nightGuide){background:#fffefa;border-radius:21px;box-shadow:0 3px 0 #c5dede,0 10px 25px #19455912}
+body.connections .run:hover,body.connections .run.active{background:#e2f6ef;color:#075e50}
+body.connections .ticketHead,#journey .routeHero,#netPanel .netHead{background:linear-gradient(125deg,#d9f6ec,#f8fcf8)}
+#cityServices,#lines29,#zones{box-shadow:var(--relief)}
+#zones .zb-head,#zones .zb-side,#zones .zb-controls,#zones .zb-detail,#zones .zb-pages{color:var(--petrol)}
+#zones .zb-head button[aria-pressed=true],#zones button[aria-pressed=true],#cityServices button[aria-pressed=true],#lines29 button[aria-pressed=true]{background:#087565;color:white;border-color:#087565}
+#zones button[aria-pressed=true] :is(svg,b,small),#cityServices button[aria-pressed=true] :is(svg,b,small){color:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid #117fac;outline-offset:2px}
+@media(max-width:760px),(max-height:510px){
+ #panel .head{padding:11px 13px 10px 15px}#headText h2{font-size:1.12rem}
+ #headText .fleetPortrait,#urbanSelection .fleetPortrait{width:63px;margin-top:0}
+ #detail{padding:10px 14px 15px}
+ #panel .head .icon{min-width:36px;min-height:36px}
+ .urbanMode #urbanSelection{padding:13px}
+ .urbanMode #urbanSelection .fleetHeading{margin:-13px -13px 9px;padding:13px 51px 12px 13px}
+ .urbanMode #urbanSelection .fleetHeading h3{font-size:1.12rem}
+ #detail .nextCall,#urbanSelection .nextCall{padding-block:8px}
+ #detail .metric{padding:7px 0}
+ #detail .followActions,#urbanSelection .followActions{margin-block:10px}
+ #detail .followHint,#urbanSelection .followHint{margin:7px 0 8px}
+}
+
+/* One touch refresh, with a separate signal state and the latest observation time. */
+#modes{gap:9px;padding:6px 12px 6px 6px;min-width:0;width:max-content;max-width:calc(100vw - 83px)}
+#modes .liveStatus{display:flex;align-items:center;justify-content:center;gap:11px;background:#d7f6eb;color:#09584f;padding:6px 12px;border:1px solid #b2e8d8;border-radius:15px;min-height:45px;text-align:left;line-height:1.16;box-shadow:0 2px 0 #b0dbd6}
+#modes .liveStatus:hover{filter:brightness(.97)}
+.liveStatus i{display:block;width:9px;height:9px;background:#00977b;box-shadow:0 0 0 4px #0bad8a27;border-radius:50%;flex:none}
+#modes .liveStatus[data-state]:not([data-state="ready"]){background:#eaf4f6;color:#225268;border-color:#d7e9ed;box-shadow:0 2px 0 #c6dce1}
+.liveStatus:not([data-state="ready"]) i{background:#668496;box-shadow:0 0 0 4px #50738c1b}
+.liveStatus:is([data-state="none"],[data-state="offline"]) i{background:#d1710c;box-shadow:0 0 0 4px #f4c57855}
+.liveStatus b{display:block;font-size:.94rem;font-weight:900}
+#modes .liveStatus small{display:block;letter-spacing:0;font-size:.73rem;color:inherit;margin:2px 0 0}
+.liveStatus .liveRefresh{display:grid;place-items:center}
+.liveStatus.polling .liveRefresh{animation:liveRotate .8s linear infinite}
+@keyframes liveRotate{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.liveStatus.polling .liveRefresh{animation:none}}
+@media(max-width:760px),(max-height:510px){
+ #modes{padding:4px 8px 4px 4px;gap:6px;max-width:calc(100vw - 82px)}
+ #modes .liveStatus{padding:4px 10px;gap:8px;min-height:41px;border-radius:12px}
+ .liveStatus b{font-size:.84rem}#modes .liveStatus small{font-size:.68rem}
+}
+@media(max-width:405px){.liveStatus .liveRefresh{display:none}#modes #clock{padding-inline:6px}#modes .liveStatus{padding-inline:8px}}
+
+.stopActions{display:flex;gap:8px;margin:2px 0 12px}
+:is(#detail,#urbanSelection) .stopActions button{flex:1;display:flex;gap:7px;align-items:center;justify-content:center;min-height:40px;padding:7px;border-radius:12px;background:#e6f4f4;color:#10536a;border:1px solid #cae4e6;box-shadow:0 2px 0 #c6dfe3;font-size:.86rem}
+:is(#detail,#urbanSelection) .stopActions button:first-child{background:#087667;color:white;border-color:#087667;box-shadow:0 2px 0 #08594c}
+:is(#detail,#urbanSelection) .stopActions button:hover{filter:brightness(.96)}
+#detail .noSignal{padding:10px 12px;border-radius:12px;background:#edf6f6;line-height:1.42;font-size:.88rem}

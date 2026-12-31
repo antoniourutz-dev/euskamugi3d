@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12637a">
+<title>Planificador · Euskamugi</title>
+<link rel="icon" href="/bizi.svg">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gasteiz 3D">
+<link rel="preload" href="/lib/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lib/leaflet.css">
+<link rel="stylesheet" href="/pwa.css"><link rel="stylesheet" href="/journey.css"><link rel="stylesheet" href="/viaje.css"><link rel="stylesheet" href="/mobility28.css"><link rel="stylesheet" href="/map29.css"><link rel="stylesheet" href="/map-position.css">
+<link rel="stylesheet" href="/urban.css"><link rel="stylesheet" href="/route32.css">
+<script defer src="/pwa.js"></script>
+<link rel="stylesheet" href="/zones.css"><link rel="stylesheet" href="/services.css"><link rel="stylesheet" href="/map-tools.css">
+<script type="module" src="/zone-entry.js"></script>
+<link rel="stylesheet" href="/bizi-map.css">
+</head>
+<body class="travel">
+<div id="loading" role="status" hidden><img src="/bizi.svg" alt="" width="50"><b><strong id="entryCity"></strong> <em>3D</em></b><small id="loadText"></small><span></span><a id="retryLoad" href="/">Reintentar carga</a></div>
+<script src="/startup.js"></script>
+<header class="tnav">
+ <a class="wordmark" href="/" aria-label="Volver a EuskaMugi"><img src="/bizi.svg" alt="" width="34" height="34"><b>Gasteiz <em>3D</em></b></a>
+ <nav aria-label="Movilidad"><button id="plannerTab" aria-pressed="true"><span data-icon="directions"></span>Planificador</button><button id="cityTab" aria-pressed="false"><span data-icon="blocks"></span>Ciudades 3D</button><a href="/conexiones.html"><span data-icon="swap"></span>Conexiones</a></nav>
+ <div class="topClock"><b id="localClock"></b><span>Hora local</span></div>
+ <button class="installApp" data-install title="Instalar Gasteiz 3D" aria-label="Instalar Gasteiz 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="21" height="21"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+</header>
+<main id="stage">
+ <section id="chart" aria-label="Mapa del viaje">
+  <div id="land"></div>
+  <div id="cityHud" hidden>
+ <button id="expand" class="surface" hidden aria-label="Mostrar líneas"><img src="/bizi.svg" alt="" width="32"><b><span id="cityLabel"></span> <em>3D</em></b><span data-icon="menu"></span></button>
+ <div id="modes" class="surface">
+  <button id="live" type="button" class="liveStatus" data-state="loading" aria-label="Actualizar posiciones"><i aria-hidden="true"></i><span><b id="liveLabel">Conectando</b><small id="liveReading">Buscando GPS</small></span><span class="liveRefresh" data-icon="focus" aria-hidden="true"></span></button>
+  <div id="clock"><time id="hour">--:--<small>--</small></time><small id="calendar"></small></div>
+ </div>
+ <div id="right" class="mapbuttons">
+   <button id="sights" class="surface" title="Lugares destacados" aria-label="Lugares destacados en 3D" data-icon="blocks"></button>
+  <div class="surface bearing" role="group" aria-label="Orientación del mapa">
+   <button id="rotateLeft" title="Girar a la izquierda" aria-label="Girar a la izquierda" data-icon="leftTurn"></button>
+   <button id="north" title="Orientar al norte" aria-label="Orientar al norte"><span>N</span><svg width="26" height="26" viewBox="0 0 28 28"><path d="M14 1 22 17 14 14 6 17Z" fill="#ff6673"/><path d="m14 27 8-10-8-3-8 3Z" fill="#c6d7e8"/></svg></button>
+   <button id="rotateRight" title="Girar a la derecha" aria-label="Girar a la derecha" data-icon="rightTurn"></button>
+  </div>
+  <div class="surface zoom" id="zoomSlot"></div>
+  <div class="surface view" id="viewSlot"></div>
+  <button id="full" aria-label="Pantalla completa" title="Pantalla completa" class="surface" data-icon="full"></button>
+ </div>
+ <div id="legend" class="surface">
+  <span><i class="gps"></i>Publicada</span><span><i class="station"></i>Parada</span>
+ </div>
+ <button id="quickMob" class="surface" aria-label="Capas de movilidad" data-icon="layers"></button>
+ <div id="navigation" class="surface">
+  <a id="openConnections" href="/conexiones.html" title="Trenes, autobuses interurbanos, BUX, noche y eventos"><span data-icon="swap"></span>Conexiones</a>
+  <button id="showFleet" aria-label="Vehículos en marcha" title="Vehículos en marcha"><span data-icon="radar"></span>En marcha</button>
+  <button class="installApp" data-install title="Instalar Gasteiz 3D" aria-label="Instalar Gasteiz 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+  <button id="help" class="icon" title="Controles del mapa" aria-label="Controles del mapa" data-icon="keyboard"></button>
+ </div>
+
+ <div id="credit"><span id="scale"></span><a href="https://opendata.euskadi.eus/transport/moveuskadi/data-index.json" target="_blank" rel="noopener">Moveuskadi</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+
+   <button id="quickPlan" class="surface" aria-label="Planificar ruta"><span data-icon="directions"></span>Ruta</button>
+   <button id="sky28" class="surface" hidden></button>
+   <div id="urbanSelection" class="surface" hidden></div>
+  </div>
+  <div id="sky" hidden><canvas id="ground"></canvas><div class="vignette"></div><canvas id="trackCanvas" aria-hidden="true"></canvas><canvas id="fleetCanvas" tabindex="0" aria-label="Mapa tridimensional. Usa las flechas para moverte, Q y E para girar, más y menos para acercarte."></canvas><div id="legend27"><span>Publicada</span><span>Estimada</span><span>Parada</span></div><small id="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Alturas aproximadas</small></div>
+  <div id="cities29"><div id="mapCities"></div><select id="light29" aria-label="Luz del mapa" title="Luz del mapa"><option value="day">☀ Día</option><option value="auto">Auto</option><option value="night">☾ Noche</option></select><button id="findMe" type="button" aria-label="Mi ubicación" title="Mi ubicación"></button></div><div id="mapKey28" hidden></div>
+  <div id="tools">
+   <button id="dim" hidden>3D</button>
+   <button id="viewAll" aria-label="Centrar mapa" data-icon="focus" title="Centrar mapa"></button>
+   <button id="in" data-icon="plus" aria-label="Acercar"></button>
+   <button id="out" data-icon="minus" aria-label="Alejar"></button>
+   <button id="turn" hidden data-icon="restart" title="Girar mapa" aria-label="Girar mapa"></button>
+  </div>
+  <button id="cancelPoint" hidden>Cancelar selección</button>
+  <div id="mapNote" role="status" hidden></div>
+  <button id="expandSheet" hidden><span data-icon="up"></span>Ver detalles</button>
+ </section>
+ <aside id="side">
+  <button id="foldSheet" aria-label="Ampliar mapa"><span></span></button>
+  <div id="scr">
+   <div id="tripBar" hidden>
+    <button id="backCity"><span aria-hidden="true">‹</span> <b id="backLabel"></b></button>
+    <button id="territoryTrip"><span data-icon="swap"></span>Entre ciudades</button>
+   </div>
+   <section id="inputForm">
+    <h1 id="planTitle">Entre ciudades</h1>
+    <div class="terminals">
+     <label><i class="startDot" aria-hidden="true">A</i><span>Origen<input id="origin" type="search" aria-label="Origen" autocomplete="off" enterkeyhint="next" placeholder="¿Desde dónde sales?"></span></label>
+     <label><i class="endDot26" aria-hidden="true">B</i><span>Destino<input id="target" type="search" aria-label="Destino" autocomplete="off" enterkeyhint="search" placeholder="¿A dónde vas?"></span></label>
+     <button id="reverse" aria-label="Intercambiar origen y destino" title="Intercambiar origen y destino" data-icon="swap"></button>
+    </div>
+    <div id="quick"><button id="locate"><span data-icon="locate"></span>Mi ubicación</button><button id="myHouse" hidden><span data-icon="star"></span>Mi casa</button><button id="pin"><span data-icon="pin"></span><span id="pinText">Origen en mapa</span></button></div>
+    <div id="message" role="status" hidden></div>
+    <div id="suggestions" hidden></div>
+    <div id="preferences">
+     <div id="prefill" class="notice26" hidden></div>
+     <div class="pair">
+      <label>Cuándo<select id="when"><option value="now">Salir ahora</option><option value="depart">Salir a las</option><option value="arrive">Llegar antes de</option></select></label>
+      <label>Preferencia<select id="preference"><option value="fast">Mejor opción</option><option value="walk">Caminar menos</option><option value="direct">Sin transbordos</option><option value="train">Priorizar Cercanías</option></select></label>
+     </div>
+     <div class="pair" id="dayTime" hidden><label>Día<select id="date"></select></label><label>Hora local<input type="time" id="at"></label></div>
+     <details id="moreTrip"><summary>Más opciones</summary>
+      <div class="pair"><label id="marginField">Margen de enlace<select id="margin"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label><label class="flat"><input type="checkbox" id="flat">Evitar escaleras</label></div>
+      <div id="homeOptions"></div>
+     </details>
+     <button id="go" class="go26"><span data-icon="directions"></span>Buscar rutas</button>
+     <button type="button" class="launchZones" data-schedule aria-haspopup="dialog"><span data-icon="wait"></span>Horarios por zona</button>
+      <div id="shortcuts26"><h3 id="placesTitle">Elige un punto de partida</h3><div id="quickCities"></div></div>
+    </div>
+   </section>
+   <section id="itineraries" hidden>
+    <button class="back26" id="edit"><span data-icon="settings"></span>Editar viaje</button>
+    <div id="queryTitle"></div>
+    <div id="itinerary"></div>
+    <details id="compareRoutes">
+     <summary id="compareTitle"></summary>
+     <div id="itOptions" role="group" aria-label="Rutas disponibles"></div>
+    </details>
+    <div id="liveState" role="status"></div>
+    <div id="chain"></div>
+    <div id="itActions"><button id="replan" class="go26"><span data-icon="restart"></span>Actualizar rutas</button><button id="returnTrip" class="minor26"><span data-icon="swap"></span>Planificar la vuelta</button></div>
+   </section>
+   <section id="urban" hidden>
+  <div class="brand"><a class="homeBizi" aria-label="Volver a EuskaMugi" title="Volver a la red en directo" href="/"><img src="/bizi.svg" width="39" height="39" alt=""></a><h1><span id="urbanName"></span> <em>3D</em></h1>
+   <button id="info" class="icon" aria-label="Información y controles" title="Información y controles" data-icon="info"></button>
+   <button id="collapse" class="icon" aria-label="Ocultar líneas" title="Ocultar líneas" data-icon="collapse"></button>
+  </div>
+  <div class="search"><span data-icon="search"></span><input id="line" type="search" placeholder="Buscar línea o parada" aria-label="Buscar línea, destino o parada" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
+  <div id="shortcuts">
+   <button id="plan" title="Planificar un trayecto"><span data-icon="directions"></span>Cómo llegar</button>
+   <button data-hub="coach" aria-label="Estación de autobuses" title="Estación de autobuses" data-icon="bus"></button>
+   <button data-hub="rail" aria-label="Estación de tren" title="Estación de tren" data-icon="rail"></button>
+   <button data-hub="air" aria-label="Aeropuerto" title="Aeropuerto" data-icon="plane"></button>
+  </div>
+  <div class="zoneLinks"><a id="openTerritory" href="/viaje.html"><span data-icon="swap"></span>Entre ciudades</a><button type="button" class="launchZones" data-schedule aria-haspopup="dialog"><span data-icon="wait"></span>Horarios</button></div>
+  <nav class="cities27" aria-label="Mapas metropolitanos" id="otherCities"></nav>
+    <div id="mode28" hidden role="group" aria-label="Contenido del mapa"><button data-mode="transit" aria-pressed="true"><span data-icon="bus"></span>Transporte</button><button data-mode="mobility" aria-pressed="false"><span data-icon="layers"></span>Movilidad <b id="mobCount30" hidden></b></button></div>
+    <div id="mobility28" hidden>
+     <button id="linkedLines30" type="button" disabled><span data-icon="bus"></span><span id="linkedCount30">Consultando líneas…</span><b>Elegir líneas</b></button>
+     <button type="button" class="svcLaunch" id="servicesOpen" aria-haspopup="dialog"><span data-icon="radar"></span>Servicios cercanos</button>
+     <div class="all30"><b id="layerCounter30">Capas del mapa</b><button id="allLayers30">Todas</button><button id="clearLayers30">Ninguna</button></div>
+     <div id="grid28" role="group" aria-label="Capas de movilidad"></div>
+     <div id="filter28" hidden>
+      <div class="search28"><span data-icon="search"></span><input id="query28" type="search" autocomplete="off"><button id="near28" title="Ordenar por mi ubicación" aria-label="Ordenar por mi ubicación" aria-pressed="false" data-icon="locate"></button></div>
+      <div id="options28"></div>
+     </div>
+     <div class="status28"><span id="state28" role="status"></span><button id="reload28" aria-label="Actualizar datos" title="Actualizar datos" data-icon="restart"></button></div>
+     <div id="warning28" hidden></div>
+     <div id="detail28" hidden></div>
+     <div id="list28"></div>
+     <div id="credits28"></div>
+    </div>
+    <div id="transport27">
+    <div id="route27" hidden></div>
+    <div id="tabs27" role="group" aria-label="Explorar la red"><button data-list="lines" aria-pressed="true">Líneas</button><button data-list="fleet" aria-pressed="false">En marcha</button><button data-list="stops" aria-pressed="false">Paradas</button></div>
+    <button id="visible29" aria-haspopup="dialog" disabled><span data-icon="layers"></span>Líneas visibles <b>Todas</b></button>
+    <div id="lineDisplay" role="group" aria-label="Vista de la red"></div>
+    <div id="urbanList"></div>
+    <div class="areaControl"><label id="zoneBox" hidden><span data-icon="pin"></span><select id="zone27" aria-label="Centrar en un municipio"></select></label><button id="whole27" title="Encuadrar toda el área" aria-label="Encuadrar toda el área"><span data-icon="focus"></span>Área</button></div>
+    <div class="summary"><span data-icon="radar"></span><div id="urbanCount" role="status">Consultando servicios…</div></div></div>
+   </section>
+   <div id="sources26"></div>
+  </div>
+ </aside>
+</main>
+ <dialog id="dialog" class="surface"><div class="head"><h2 id="modalTitle"></h2><button id="dismiss" class="icon" aria-label="Cerrar" data-icon="x"></button></div><div id="modalBody"></div></dialog>
+<script type="module" src="/viaje.js"></script>
+<script type="module" src="/bizi-map.js"></script>
+</body></html>
