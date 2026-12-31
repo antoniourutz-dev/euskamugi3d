@@ -174,7 +174,7 @@ export function position(r,t,now=r.fix?.stamp){
  let k=fix?r.points.findIndex(q=>q[1]>=fix.d-20):i;
  while(k>=0&&k<r.stops.length&&r.skip?.has(k))k++;
  if(k>=r.stops.length)return;
- return {waiting,uid:r.uid,k:r.k,op:r.op,mode:transport(r.op,r.k),x:p.x,z:p.z,gps:!!fix,stamp:fix?.stamp,provider:fix?.source,d:fix?.d??d,speed:fix?0:(linePoint(r,t+2).d-d)/2,source:r.source,delay:r.deltas?.[2*k]??null,next:r.stops[k<0?r.stops.length-1:k].name,dest:r.dest}
+ return {waiting,uid:r.uid,k:r.k,op:r.op,mode:transport(r.op,r.k),x:p.x,z:p.z,gps:!!fix,stamp:fix?.stamp,provider:fix?.source,d:fix?.d??d,speed:fix?0:(linePoint(r,t+2).d-d)/2,gpsSpeed:fix?.speed??fix?.pos?.speed,gpsStopped:fix?.status===1,source:r.source,delay:r.deltas?.[2*k]??null,next:r.stops[k<0?r.stops.length-1:k].name,dest:r.dest}
 }
 
 // Keep schedule projection available to the route math, but never publish it as a vehicle.
