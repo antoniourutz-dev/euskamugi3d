@@ -6,10 +6,12 @@ function key(request){
  const path=u.pathname==='/'?'/index.html':u.pathname;
  if(paths.has(path))return path
 }
-// Larger optional timetables and street indexes are cached when first requested.
-const optional=path=>/^\/data\/(?:services-|area-|zone-|walk-|search-|streets\.|cab22|names-|street-)/.test(path);
+// Larger optional timetables, secondary city models and street indexes are cached when first requested.
+const optional=path=>/^\/data\/(?:services-|area-|zone-|walk-|search-|streets\.|cab22|names-|street-|model-|entry-|urban-(?:bi|ss)|mobility-(?:bi|ss)|rail-(?:bi|ss)|relief29|stations26)/.test(path)||/^\/bizi(?:\.(?:js|css)|-(?:routes|world|worker)\.js)$/.test(path);
+let store;
+const open=()=>store??=caches.open(id).catch(e=>{store=null;throw e});
 async function prepare(){
- const cache=await caches.open(id),queue=[...paths].filter(path=>!optional(path));
+ const cache=await open(),queue=[...paths].filter(path=>!optional(path));
  async function fill(){
   while(queue.length){
    const path=queue.shift(),r=await fetch(path,{credentials:'same-origin',priority:'low',cache:'default'});
@@ -30,17 +32,24 @@ self.addEventListener('fetch',e=>{
  const path=key(e.request);
  if(!path)return;
  e.respondWith((async()=>{
-  // Always honor login redirects and HTTP errors when connected.
-  try{
+  const cache=await open();
+  // Non-HTML assets live in a content-hashed cache, so Cache-First is always fresh
+  // for the active SW version. HTML stays Network-First to honor auth and updates.
+  if(!path.endsWith('.html')){
+   const cached=await cache.match(path);
+   if(cached)return cached;
    const r=await fetch(e.request);
-   if(optional(path)&&r.status===200&&!r.redirected&&!r.headers.get('content-type')?.includes('text/html')){
-    const copy=r.clone();
-    caches.open(id).then(cache=>cache.put(path,copy)).catch(()=>{})
+   if(r.status===200&&!r.redirected&&!r.headers.get('content-type')?.includes('text/html')){
+    cache.put(path,r.clone()).catch(()=>{})
    }
    return r
   }
+  // Always honor login redirects and HTTP errors when connected.
+  try{
+   return await fetch(e.request)
+  }
   catch(error){
-   const r=await (await caches.open(id)).match(path);
+   const r=await cache.match(path);
    if(r)return r;
    throw error
   }

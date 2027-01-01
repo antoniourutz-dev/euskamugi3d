@@ -1,5 +1,6 @@
 import {midnight,weatherAt} from './context.js';
 import {clamp} from './network.js';
+import {activeWeatherAlerts,formatWeatherAlert,weatherAlertMargin,madridToEpoch} from './weather-alerts.js';
 
 // Test every street segment, including long segments with no intermediate nodes.
 // Interpolate time locally, so a restriction starting after passage has no effect.
@@ -22,9 +23,10 @@ export function crosses(l,p,origin){
 }
 function conditions(legs,ctx,notices){
  const origin=midnight(ctx.day),hits=[],why=[],ids=new Set();
- let penalty=0,margin=0,wet=0,wind=0,cold=false,storm=false,hasWeather=false,partial=false;
+ let penalty=0,margin=0,wet=0,wind=0,cold=false,storm=false,hasWeather=false,partial=false,hasOutside=false;
  for(const l of legs){
    const cycle=l.kind==='share'||l.kind==='bike',outside=l.kind!=='ride';
+   if(outside)hasOutside=true;
    if(l.avoid?.length)why.push('Se evita pedalear junto al corte del carril bici. Sigue el desvío señalizado.');
    for(let t=l.depart;t<l.arrive;){
     const until=Math.min(l.arrive,(Math.floor(t/3600)+1)*3600);
@@ -48,6 +50,16 @@ function conditions(legs,ctx,notices){
     const min=p.local?1:crowd?(outside?5:3):p.closure?(rails?2:outside?4:7):2;
     margin+=min;penalty+=min*60;
    }
+ }
+ if(ctx.weatherAlerts?.length&&legs.length){
+  const fromEpoch=madridToEpoch(ctx.day,legs[0].depart),toEpoch=madridToEpoch(ctx.day,legs.at(-1).arrive);
+  const wx=activeWeatherAlerts(ctx.weatherAlerts,ctx.city||'vg',fromEpoch,toEpoch);
+  if(wx.length){
+   const wxMargin=weatherAlertMargin(wx);
+   margin=Math.max(margin,wxMargin);
+   if(hasOutside)penalty+=wxMargin*60;
+   for(const a of wx)why.push(formatWeatherAlert(a))
+  }
  }
  if(notices.length){penalty+=240;margin+=3;why.push('Aviso de servicio en tu línea')}
  if(storm)why.push('Posible nieve o tormenta');

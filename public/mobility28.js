@@ -8,6 +8,7 @@ import {local} from './realtime.js';
 import {forecast,weatherAt,weatherName} from './context.js';
 import {operatorLive,updateRow,eta,status} from './link-live.js';
 import {layers,layerSelection,brand,locations,ageOK,photoAge,readLayer,filterLayer,terminals} from './layers28.js';
+import {activeWeatherAlerts,formatWeatherAlert} from './weather-alerts.js';
 const $=id=>document.getElementById(id);
 const show=(id,on)=>$(id).hidden=!on;
 const press=(b,yes)=>b.setAttribute('aria-pressed',String(yes));
@@ -30,27 +31,32 @@ const sources={
  tr:'https://www.trafikoa.euskadi.eus/',parks:'https://www.donostia.eus/geozerbitzuak/rest/services/ext/TRANSPORTE/MapServer/43'
 };
 const link=(text,url)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`;
-function credit(c,k,w){
+function credit(c,k,w,alerts=[]){
  const city=link(brand('pk',c),c==='bi'?sources.bi:k==='parking'?sources.parks:sources.ss);
  if(k==='camera')return (c==='bi'?city+' · '+link('Bizkaimove',sources.df)+' · ':'')+link('Trafikoa',sources.gv)+'<br>Fotos periódicas. Solo se consulta la cámara que abras.';
  if(k==='taxi')return city+' · Paradas oficiales. No se publica la cola de taxis.';
  if(k==='bike')return 'GBFS · '+(c==='bi'?link('BilbaoBizi','https://bilbao.publicbikesystem.net/customer/gbfs/v3.0/gbfs.json')+' · '+link('BizkaiBizi','https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_bw/gbfs.json'):link('dBizi','https://sansebastian.publicbikesystem.net/customer/gbfs/v3.0/gbfs.json'))+'<br>Actualización cada 45 s. Se ocultan recuentos de más de 5 min.';
  if(k==='incident')return link('Ayuntamiento de '+codes[c],c==='bi'?'https://www.bilbao.eus/':'https://www.donostia.eus/')+' · '+link('Trafikoa',sources.tr)+'<br>Avisos de hoy y tráfico del entorno. Las obras pueden tener un horario limitado.';
- if(k==='weather')return w?.source==='AEMET'?link('AEMET','https://www.aemet.es/')+' · Predicción municipal':link('Open-Meteo','https://open-meteo.com/')+' · Previsión horaria local';
+ if(k==='weather'){
+  const base=w?.source==='AEMET'?link('AEMET','https://www.aemet.es/')+' · Predicción municipal':link('Open-Meteo','https://open-meteo.com/')+' · Previsión horaria local';
+  const warnSrc=alerts[0]?.source==='Euskalmet'?link('Euskalmet','https://www.euskalmet.euskadi.eus/'):link('Avisos AEMET','https://www.aemet.es/es/eltiempo/prediccion/avisos?k=pva');
+  return base+' · '+warnSrc
+ }
  if(k==='rail')return 'Renfe · Cercanías, media y larga distancia. Comprueba el andén en Adif.';
  if(k==='air')return 'Moveuskadi · Horarios de autobús. Consulta los vuelos en Aena.';
  return city+' · '+(c==='bi'?'Rotación y uso mixto. La fuente facilita plazas libres sin hora de medición.':'Se ocultan recuentos de más de 15 min.')
 }
-function weatherCard(city,w){
+function weatherCard(city,w,alerts=[]){
  const {day,time}=local(),cur=weatherAt(w,day,time);
- if(!cur)return '';
+ const banners=alerts.map(a=>`<div class="wxAlert" data-level="${esc(a.level)}"><b>${icon('warning',16)} ${esc(formatWeatherAlert(a))}</b>${a.description?`<small>${esc(a.description)}</small>`:''}${a.url?'<small>'+link('Boletín oficial',a.url)+'</small>':''}</div>`).join('');
+ if(!cur)return banners;
  const series=Array.from({length:8},(_,i)=>weatherAt(w,day,time+i*3600));
  const next=series.slice(0,3).filter(Boolean);
  const tip=next.some(h=>h.code>=95)?'Se prevén tormentas. Prioriza trayectos con espera a cubierto.':
   next.some(h=>h.gust>=50)?'Se esperan rachas fuertes. Valora viajar en transporte público.':
   next.some(h=>h.mm>=.2||h.prob>=60)?'Lluvia probable. Reduce los tramos a pie y deja margen para los transbordos.':
   next.some(h=>h.temp<=2)?'Temperatura baja. Deja margen para los tramos a pie.':'Consulta la previsión de la hora a la que volverás antes de elegir la bici.';
- return `<article class="weather28">
+ return `${banners}<article class="weather28">
   <div class="temp28">${icon(wt(cur),43)}<strong>${unit(cur.temp,'°')}</strong><span>${codes[city]}<b>${weatherName(cur)}</b></span></div>
   <div class="metrics28"><div>Precipitación<b>${cur.mm!=null?cur.mm+' mm':'—'}</b></div><div>Viento<b>${unit(cur.wind,' km/h')}</b></div><div>Rachas<b>${unit(cur.gust,' km/h')}</b></div></div>
   <p>${tip}</p></article><h3 class="sub28">Próximas horas</h3>${series.map((h,i)=>h?`<div class="hour28"><b>${i?hm((Math.floor(time/3600)+i)*3600):'Ahora'}</b>${icon(wt(h),18)}<span>${weatherName(h)}</span><b>${unit(h.temp,'°')}</b><em>${h.prob!=null?unit(h.prob,' %'):h.mm!=null?h.mm+' mm':'—'}</em></div>`:'').join('')}<p class="fine">La última columna indica probabilidad de precipitación o cantidad prevista en mm.</p>`
@@ -124,7 +130,7 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
    }
   }
  }
- let city='',kind='',catalogue=[],live=null,report=null,weatherStamp=0,forecastBusy=false,forecastError=false;
+ let city='',kind='',catalogue=[],live=null,report=null,wxAlerts=[],weatherStamp=0,forecastBusy=false,forecastError=false;
  let point=null,rows=[],ref=null,provider='',available=false,returning=false,msg='',busy=false,catalogueFail=false,catalogueBusy=false;
  let rev=0,serial=0,next=0,nextWeather=0,limit=35,key='',prevKind='parking';
  let photoURL='',photoToken=0,photoStamp='',photoWhen=0,photoBusy=false,photoDue=0,photoError=false;
@@ -205,20 +211,25 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   }catch{if(id===photoToken)photoError=true}
   finally{if(id===photoToken){photoBusy=false;photoDue=now()+60;photoStatus()}}
  }
+ const activeWx=()=>activeWeatherAlerts(wxAlerts,city,now(),now()+6*3600);
  function renderSky(){
   if(!city)return;
-  const w=timeAt(report);
-  sky.innerHTML=icon(wt(w),18)+(w?unit(w.temp,'°')+' <span>Tiempo</span>':'Tiempo');
-  sky.title=w?weatherName(w)+' · Ver previsión':'Ver previsión';
+  const w=timeAt(report),alerts=activeWx();
+  sky.innerHTML=icon(wt(w),18)+(w?unit(w.temp,'°')+' <span>Tiempo</span>':'Tiempo')+(alerts.length?' <b aria-hidden="true">!</b>':'');
+  sky.classList.toggle('hasWxAlert',alerts.length>0);
+  sky.title=alerts.length?formatWeatherAlert(alerts[0])+' · Ver previsión':w?weatherName(w)+' · Ver previsión':'Ver previsión';
   sky.setAttribute('aria-label',sky.title);
   if(kind==='weather')render()
  }
  async function weather(){
   if(!city||forecastBusy)return;
-  const r=rev;forecastBusy=true;
+  const r=rev,target=city;forecastBusy=true;
   try{
-   const data=forecast(await read(feed(city,'weather')));
+   const [wRes,aRes]=await Promise.allSettled([read(feed(target,'weather')),read('/api/weather/alerts/'+target)]);
    if(r!==rev)return;
+   if(aRes.status==='fulfilled'&&Array.isArray(aRes.value?.alerts))wxAlerts=aRes.value.alerts;
+   if(wRes.status!=='fulfilled')throw Error();
+   const data=forecast(wRes.value);
    if(!timeAt(data))throw Error();
    report=data;weatherStamp=now();forecastError=false
   }catch{if(r===rev)forecastError=true}
@@ -311,7 +322,8 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
    catalogueFail&&kind!=='incident'?'No se ha podido abrir el catálogo de puntos.':msg||
    (missing?'Sin respuesta de '+missing+'. Cobertura parcial.':live?.partial?'Trafikoa solo ofrece avisos recientes.':live&&!timed?'Lecturas pendientes de actualización.':''));
   $('mapKey28').innerHTML=icon(layers[kind][1],17)+`<b>${esc(wet?sky.textContent+' · '+weatherName(timeAt(report)):kind==='bike'?returning?'Huecos libres':'Bicis disponibles':kind==='parking'?'Plazas libres':layers[kind][0])}</b>`+(numeric?'<i></i> Sin dato':'');
-  if(wet||hub)$('list28').innerHTML=hub?boardCard():weatherCard(city,report);
+  const wx=wet?activeWx():[];
+  if(wet||hub)$('list28').innerHTML=hub?boardCard():weatherCard(city,report,wx);
   else{
    const displayed=rows.slice(0,limit);
    $('list28').innerHTML=(rows.length?`<div class="order28">${ref?'Cerca de mí':'Desde el centro'} · en línea recta</div>`:'')+
@@ -325,7 +337,7 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   if(point&&(kind!=='camera'&&!hub||key!==point.id)){const chooseTerminal=hub&&rows.length>1?'<div class="dirs28 switch29">'+rows.map(s=>`<button data-station="${esc(s.id)}" aria-pressed="${s.id===point.id}">${esc(s.name.replace('Bilbao ',''))}<br>${esc(s.detail)}</button>`).join('')+'</div>':'';
    detailEl.innerHTML=chooseTerminal+detail(point);key=point.id}
   if(!point)detailEl.replaceChildren();
-  $('credits28').innerHTML=credit(city,kind,report);
+  $('credits28').innerHTML=credit(city,kind,report,wx);
   paint()
  }
  function url(c=city){
@@ -365,7 +377,8 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
  function stop(){
   rev++;serial++;release();worker?.terminate();worker=null;
   enabled.clear();feeds.clear();frameCache=null;
-  city=kind='';point=report=ref=live=null;rows=[];catalogue=[];catalogueBusy=catalogueFail=forecastBusy=forecastError=busy=false;
+  city=kind='';point=report=ref=live=null;wxAlerts=[];rows=[];catalogue=[];catalogueBusy=catalogueFail=forecastBusy=forecastError=busy=false;
+  sky.classList.remove('hasWxAlert');
   show('mode28',false);show('sky28',false);show('mobility28',false);show('mapKey28',false);
   show('legend27',true);show('transport27',true);show('sources26',true);
   $('list28').replaceChildren();detailEl.replaceChildren()
@@ -456,5 +469,5 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
  setInterval(tick,6000);
  document.addEventListener('visibilitychange',tick);
  window.addEventListener('online',()=>{for(const t of feeds.values())t.due=0;nextWeather=0;tick()});
- return {open,stop,change,choose,frame,fitPoints,position,get current(){return point},get kind(){return kind},get weather(){return report}}
+ return {open,stop,change,choose,frame,fitPoints,position,get current(){return point},get kind(){return kind},get weather(){return report},get wxAlerts(){return wxAlerts}}
 }

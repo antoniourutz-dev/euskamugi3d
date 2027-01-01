@@ -1,0 +1,80 @@
+name: Refrescar snapshots GTFS
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Lista separada por comas de operadores (vacío = todos)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-gtfs
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Actualizar calendarios GTFS y validar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Descargar y recompilar snapshots GTFS
+        env:
+          ONLY_OPS: ${{ inputs.only }}
+        run: |
+          if [ -n "$ONLY_OPS" ]; then
+            node scripts/refresh-gtfs.mjs --only="$ONLY_OPS"
+          else
+            npm run refresh:gtfs
+          fi
+
+      - name: Comprobar cambios en public/data
+        id: changes
+        run: |
+          if git status --porcelain public/data | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validar suite de tests y build antes de abrir PR
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          npm test
+          npm run build
+
+      - name: Crear o actualizar Pull Request con los snapshots actualizados
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="chore/refresh-gtfs"
+          STAMP=$(date -u +%Y-%m-%d)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add public/data
+          git commit -m "chore(data): refrescar snapshots GTFS ($STAMP)"
+          git push --force-with-lease origin "$BRANCH"
+          if gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "PR existente actualizado en $BRANCH"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(data): actualizar snapshots GTFS ($STAMP)" \
+              --body "Actualización automática semanal de snapshots GTFS verificada con \`npm test\` y \`npm run build\`."
+          fi

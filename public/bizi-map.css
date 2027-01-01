@@ -66,57 +66,8 @@ html body{font-family:Nunito,Manrope,system-ui,sans-serif}
 body:not(.urbanMode) #side:has(#inputForm:not([hidden])){background:linear-gradient(#e2f8f2,#fffefa 42%)} 
 @media(max-width:760px){#layers,.urbanMode #side{border-radius:21px 21px 0 0}#modes{border-radius:15px}}
 
-/* The ride is an alternate camera on the geographical canvas. */
+/* Miniature vehicle art next to 2D bus badges. */
 .bus26 canvas{position:absolute;right:calc(100% - 4px);top:-5px;width:47px;height:34px;filter:drop-shadow(0 2px 2px #092b4d52);pointer-events:none}
-#viewer .rideOpen,#cityHud .rideOpen,.rideHud button,.rideHud header,.rideHud .rideBar,.rideTools{display:flex;align-items:center;justify-content:center;gap:8px;font-family:Nunito,Manrope,system-ui,sans-serif;font-weight:800;border:0;color:#153f52;background:#fffefa;border-radius:20px;box-shadow:0 4px 0 #c6dddc,0 6px 0 #15445363,0 12px 24px #0c393e33}
-#viewer .rideOpen,#cityHud .rideOpen{position:fixed;left:calc(50% + 124px);bottom:86px;padding:10px 18px;font-size:15px;z-index:9;color:#fff;background:#057a70;border-radius:16px;box-shadow:0 4px 0 #02565d,0 7px 16px #163c4847;pointer-events:auto}
-body.sim #viewer .rideOpen,body.sim #cityHud .rideOpen{bottom:111px}
-#viewer .rideOpen:hover,#cityHud .rideOpen:hover{background:#00645e}
-.rideHud[hidden],#cityHud .rideOpen[hidden],#viewer .rideOpen[hidden],body:has(#journey:not([hidden])) .rideOpen,body.inspect .rideOpen,.isTrip .rideOpen,.rideHud button:disabled{display:none!important}
-body.ridingBizi :is(#viewer,#chart)>:not(#map,#sky,#loading,#credit,#cityHud),body.ridingBizi #cityHud>:not(#credit),body.ridingBizi #side,body.ridingBizi #legend27,body.ridingBizi #osm,body.ridingBizi #credit,body.ridingBizi .mapPosition{visibility:hidden!important;pointer-events:none!important}
-body.ridingBizi :is(#map,#sky,#chart){width:100%;height:100%;inset:0}
-.rideHud{position:fixed;inset:0;pointer-events:none;z-index:150;--gap:clamp(12px,2.4vw,27px);--head:calc(env(safe-area-inset-top) + var(--gap));--foot:calc(env(safe-area-inset-bottom) + 32px);font-size:16px}
-.rideHud button,.rideHud a,.rideTools,.rideHud .rideBar,.rideHud header{pointer-events:auto}
-.rideHud button{font-size:16px;cursor:pointer;min-height:44px;min-width:44px;border-radius:14px;transition:transform .14s,filter .14s}
-.rideHud button:hover{filter:brightness(.95);transform:translateY(-2px)}
-.rideHud button:focus-visible,.rideOpen:focus-visible{outline:3px solid white;outline-offset:5px}
-.rideHud button:active{transform:translateY(2px)}
-.rideHud header{position:absolute;top:var(--head);left:var(--gap);gap:17px;min-height:54px;padding:0 20px}
-.rideHud header a{text-decoration:none;color:#153f52;font-size:25px;letter-spacing:-.05em;line-height:1}
-.rideHud header b span{color:#009783}
-.rideHud header>span{padding-left:16px;border-left:2px solid #d5e8e4;color:#276179}
-.rideHud [data-do=exit]{position:absolute;right:var(--gap);top:var(--head);background:#fffefa;color:#153f52;min-height:53px;padding:0 19px;font-size:17px;border-radius:18px}
-.rideHud [data-do=exit] svg{color:#009783}
-.rideHud .rideTools{position:absolute;right:var(--gap);top:50%;transform:translateY(-50%);flex-direction:column;padding:4px;gap:2px}
-.rideHud .rideTools button{box-shadow:none;background:transparent}
-.rideHud .rideTools button:hover{background:#dcf6ec}
-.rideHud .rideTools button span{font-size:27px}
-.rideHud .rideBar{position:absolute;max-width:calc(100% - 24px);width:max-content;left:50%;transform:translateX(-50%);bottom:var(--foot);gap:11px;padding:10px 13px 12px 12px;border-radius:25px}
-.rideHud .rideBar button{background:#e2f6f1;box-shadow:0 3px 0 #aecfc9;color:#09685f;flex:none;width:50px;height:49px}
-.rideHud .rideBar [data-do=next]{color:#532c07;background:linear-gradient(#ffb441,#ff9023);box-shadow:0 4px 0 #c24f0a}
-.rideHud .rideSign{display:flex;align-items:center;gap:14px;min-width:0;margin-right:13px}
-.rideSign>b{background:#104c61;color:white;border-radius:15px;display:grid;place-items:center;min-width:53px;height:53px;padding:0 10px;font-size:20px}
-.rideSign>div{min-width:0;max-width:min(410px,46vw);text-align:left;line-height:1.35}
-.rideSign strong,.rideSign small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rideSign strong{font-size:19px;color:#143e53}
-.rideSign small{font-size:14px;color:#337368}
-.rideHud .rideNote{position:absolute;right:8px;bottom:env(safe-area-inset-bottom);font-size:11px;color:white;text-shadow:0 1px 2px #0e3451;background:#18384fa6;padding:2px 8px;border-radius:5px}
-@media(max-width:760px),(max-height:510px){
- #viewer .rideOpen,#cityHud .rideOpen{bottom:auto!important;left:12px;top:130px;padding:9px 13px;font-size:13px}
- .rideHud header{flex-direction:column;align-items:flex-start;gap:3px;padding:7px 14px;border-radius:15px}
- .rideHud header a{font-size:20px}
- .rideHud header>span{font-size:12px;border:none;padding:0}
- .rideHud [data-do=exit]{min-height:47px;padding:0 13px;font-size:15px}
- .rideHud .rideTools{top:35%;right:9px;padding:0}
- .rideHud .rideBar{gap:7px;padding:9px 9px 11px 9px;width:calc(100% - 24px);max-width:425px;border-radius:20px}
- .rideHud .rideSign{gap:9px;margin:0;flex:1}
- .rideSign>div{max-width:none}
- .rideSign strong{font-size:16px}
- .rideSign small{font-size:11.5px;line-height:1.2;white-space:normal}
- .rideSign>b{font-size:15px;min-width:39px;height:43px;padding:0 6px;border-radius:12px}
- .rideHud .rideBar button{width:44px;height:43px}
-}
-@media(max-height:510px){.rideHud .rideTools{top:48%}.rideHud .rideBar{bottom:20px;left:12px;transform:none;width:auto}}
 
 /* Shared surfaces for selections, stop boards, the journey planner and dialogs. */
 :is(#panel,#urbanSelection,#journey,#dialog,#lines29,#cityServices,#zones,#pwaGuide,.positionPreview,.zoom28,#playback,#results,#urbanResults,#suggestions){
@@ -189,12 +140,12 @@ body.connections .ticketHead,#journey .routeHero,#netPanel .netHead{background:l
 #zones .zb-head,#zones .zb-side,#zones .zb-controls,#zones .zb-detail,#zones .zb-pages{color:var(--petrol)}
 #zones .zb-head button[aria-pressed=true],#zones button[aria-pressed=true],#cityServices button[aria-pressed=true],#lines29 button[aria-pressed=true]{background:#087565;color:white;border-color:#087565}
 #zones button[aria-pressed=true] :is(svg,b,small),#cityServices button[aria-pressed=true] :is(svg,b,small){color:inherit}
-button:focus-visible,a:focus-visible{outline:3px solid #117fac;outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #117fac;outline-offset:2px}
 @media(max-width:760px),(max-height:510px){
  #panel .head{padding:11px 13px 10px 15px}#headText h2{font-size:1.12rem}
  #headText .fleetPortrait,#urbanSelection .fleetPortrait{width:63px;margin-top:0}
  #detail{padding:10px 14px 15px}
- #panel .head .icon{min-width:36px;min-height:36px}
+ #panel .head .icon{min-width:44px;min-height:44px}
  .urbanMode #urbanSelection{padding:13px}
  .urbanMode #urbanSelection .fleetHeading{margin:-13px -13px 9px;padding:13px 51px 12px 13px}
  .urbanMode #urbanSelection .fleetHeading h3{font-size:1.12rem}
@@ -217,18 +168,33 @@ button:focus-visible,a:focus-visible{outline:3px solid #117fac;outline-offset:2p
 .liveStatus .liveRefresh{display:grid;place-items:center}
 .liveStatus.polling .liveRefresh{animation:liveRotate .8s linear infinite}
 @keyframes liveRotate{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.liveStatus.polling .liveRefresh{animation:none}}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important}
+ .liveStatus.polling .liveRefresh{animation:none}
+}
 @media(max-width:760px),(max-height:510px){
  #modes{padding:4px 8px 4px 4px;gap:6px;max-width:calc(100vw - 82px)}
- #modes .liveStatus{padding:4px 10px;gap:8px;min-height:41px;border-radius:12px}
+ #modes .liveStatus{padding:4px 10px;gap:8px;min-height:44px;border-radius:12px}
  .liveStatus b{font-size:.84rem}#modes .liveStatus small{font-size:.68rem}
 }
 @media(max-width:405px){.liveStatus .liveRefresh{display:none}#modes #clock{padding-inline:6px}#modes .liveStatus{padding-inline:8px}}
 
-.stopActions{display:flex;gap:8px;margin:2px 0 12px}
-:is(#detail,#urbanSelection) .stopActions button{flex:1;display:flex;gap:7px;align-items:center;justify-content:center;min-height:40px;padding:7px;border-radius:12px;background:#e6f4f4;color:#10536a;border:1px solid #cae4e6;box-shadow:0 2px 0 #c6dfe3;font-size:.86rem}
+.stopActions{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+:is(#detail,#urbanSelection) .stopActions button{flex:1 1 auto;display:flex;gap:6px;align-items:center;justify-content:center;min-height:44px;padding:7px 9px;border-radius:12px;background:#e6f4f4;color:#10536a;border:1px solid #cae4e6;box-shadow:0 2px 0 #c6dfe3;font-size:.82rem;white-space:nowrap}
 :is(#detail,#urbanSelection) .stopActions button:first-child{background:#087667;color:white;border-color:#087667;box-shadow:0 2px 0 #08594c}
 :is(#detail,#urbanSelection) .stopActions button:hover{filter:brightness(.96)}
+.wxAlert{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;margin:8px 0;font-size:.82rem;line-height:1.35;border:1px solid #ecc066;background:#fff7e3;color:#6e3a04}
+.wxAlert b{display:flex;align-items:center;gap:6px;font-size:.85rem}
+.wxAlert[data-level=naranja]{border-color:#e88c42;background:#fff0e2;color:#7a2e04}
+.wxAlert[data-level=rojo]{border-color:#dc5959;background:#ffebea;color:#7d1515}
+.wxAlert small{color:inherit;opacity:.88;font-size:.76rem}
+#sky28.hasWxAlert{border-color:#ebb44c!important;background:#fff7e3!important;color:#783d04!important}
+.routeInc26{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:44px;text-align:left;padding:9px 11px;margin:6px 0;border-radius:12px;border:1px solid #f0cca0;background:#fff9ef;color:#5e3408;font-size:.82rem;line-height:1.35;cursor:pointer}
+.routeInc26:hover{filter:brightness(.97)}
+.routeInc26 b{display:block;font-size:.84rem;color:#5e3408}
+.routeInc26 small{display:block;color:#7d5320;font-size:.75rem;margin-top:2px}
+#trafikoaOpen{margin-top:6px}
+#trafikoaCount{margin-left:auto;padding:2px 7px;border-radius:999px;background:#bd701b;color:white;font-size:.74rem;font-weight:700}
 #detail .noSignal{padding:10px 12px;border-radius:12px;background:#edf6f6;line-height:1.42;font-size:.88rem}
 
 #legend .tramForecast{background:#f7b347;border:2px solid #a95d16}
@@ -236,3 +202,21 @@ button:focus-visible,a:focus-visible{outline:3px solid #117fac;outline-offset:2p
 .liveStatus[data-state="forecast"] i{background:#bd701b;box-shadow:0 0 0 4px #f4c57855}
 
 :is(#detail,#urbanSelection) .placeNote{margin:2px 0 14px;padding:11px 14px;border-radius:14px;background:#fff6e0;border:1px solid #f3e2b6;color:#4d4630;font-size:.9rem;line-height:1.5}
+.stopHealth{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 10px}
+:is(#detail,#urbanSelection) .stopHealth button{flex:1 1 124px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 10px;border-radius:11px;border:1px solid #cbdfe1;background:#f3faf8;color:#0e5750;font-size:.82rem;font-weight:750;cursor:pointer}
+:is(#detail,#urbanSelection) .stopHealth button:hover{background:#dcf3ec}
+.stopHealth .dutyLink{flex:1 0 100%;display:inline-flex;align-items:center;min-height:44px;padding:6px 2px;font-size:.82rem;font-weight:750;color:#08685a;text-decoration:underline}
+.svcCall{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:11px;border:1px solid #b8ded6;background:#e8f7f3;color:#085c51;font-weight:800;font-size:.86rem;text-decoration:none}
+.svcCall:hover{background:#d4f0e8}
+.envNote{margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid #cfe3e5;background:#f3f9fa;color:#174256;font-size:.81rem;line-height:1.42}
+.envNote b{display:flex;align-items:center;gap:6px;color:#0b5d52;font-size:.84rem;margin-bottom:2px}
+.envNote small{display:block;color:#416373;font-size:.75rem;margin-top:3px}
+.envNote a{color:#086457;font-weight:800;text-decoration:underline}
+.envNote[data-air="mala"],.envNote[data-air="muy mala"],.envNote[data-air="extremadamente desfavorable"]{border-color:#e5a56d;background:#fff4e8;color:#683307}
+.envNote[data-air="mala"] b,.envNote[data-air="muy mala"] b,.envNote[data-air="extremadamente desfavorable"] b{color:#7c3504}
+.envNote .pollenRow{margin-top:7px;padding-top:7px;border-top:1px solid #d5e5e7}
+.envNote .pollenRow:first-child{margin-top:0;padding-top:0;border-top:none}
+.envNote .pollenRow strong{display:block;font-size:.82rem;color:#0e5750}
+.noraHead{margin:10px 0 4px;font-size:.78rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#0a6458}
+.noraStatus{margin:8px 0;padding:8px 10px;border-radius:10px;background:#eef8f6;color:#0d5950;font-size:.82rem;font-weight:650}
+

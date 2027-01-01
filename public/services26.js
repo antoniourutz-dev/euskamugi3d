@@ -112,6 +112,45 @@ export function makeRun(raw,day,feed,locations,now){
  if(!changesFor(r,feed,now,wall,fix))return;
  return r
 }
+// Euskotren RT in Bilbao/Donostia can mirror the static timetable with 0 s delay
+// across every reported trip. Detect that explicitly so UI never claims real-time telemetry.
+export function markScheduleMirror(op,runs){
+ if(op!=='euskotren')return false;
+ const reported=runs.filter(r=>r.deltas?.some(d=>d!=null));
+ if(!reported.length)return false;
+ const allZero=reported.every(r=>r.deltas.every(d=>d==null||d===0));
+ const tramOnly=reported.every(r=>r.k==='TR'&&!r.fix);
+ if(allZero&&(reported.length>=2||tramOnly)){
+  for(const r of reported)r.scheduleMirror=true;
+  return true
+ }
+ return false
+}
+export function extractAlerts(op,alertsFeed,settings,now=Date.now()/1000){
+ if(!fresh(alertsFeed?.header?.stamp,now,600))return [];
+ const byRoute=new Map();
+ for(const p of settings||[]){
+  if(!byRoute.has(p.route))byRoute.set(p.route,new Set());
+  byRoute.get(p.route).add(p.k)
+ }
+ const pick=msg=>msg?.list?.find(q=>q.lang?.startsWith('es'))?.text||msg?.list?.[0]?.text||'';
+ const out=[];
+ for(const it of alertsFeed.items||[]){
+  const a=it.alert;
+  if(!a||it.deleted)continue;
+  if(a.period?.length&&!a.period.some(p=>(!p.start||p.start<=now)&&(!p.end||p.end>=now)))continue;
+  const lines=new Set(),stops=new Set();
+  for(const s of a.scope||[]){
+   const route=s.route||s.trip?.route;
+   if(route&&byRoute.has(route))for(const k of byRoute.get(route))lines.add(k);
+   if(s.stop)stops.add(stopKey(op,s.stop))
+  }
+  const title=pick(a.title)||'Aviso de servicio',text=pick(a.text);
+  if(!lines.size&&!stops.size&&a.scope?.some(s=>s.route||s.stop||s.trip))continue;
+  out.push({op,lines:[...lines],stops:[...stops],title,text,suspended:a.effect===1})
+ }
+ return out
+}
 export function areaRuns(area,day,shift,feed,locations,now,keys,stopIds){
  const result=[],date=dateStep(day,shift),di=area.dates.indexOf(date);
  if(di<0)return result;
@@ -125,6 +164,7 @@ export function areaRuns(area,day,shift,feed,locations,now,keys,stopIds){
   const r=makeRun({...pattern,id,date,times,inter:area.op==='pesa'},day,feed,locations,now);
   if(r)result.push(r)
  }
+ markScheduleMirror(area.op,result);
  return result
 }
 export function regionalRuns(data,atlas,day,shift,feed,locations,now){
@@ -163,7 +203,7 @@ export function ride(r,i,j,regional=false,buffer=0){
  for(let k=i+1;k<=j;k++)if(!r.skip?.has(k))via.push([r.stops[k].name,r.at[k*2]]);
  return {kind:'ride',uid:r.uid,op:r.op,i,j,k:r.k,regional,operator:opName[r.op],type:transport(r.op,r.k),from:r.stops[i].name,to:r.stops[j].name,
   source:r.source,dest:r.dest,depart:r.at[i*2+1],arrive:r.at[j*2],scheduled:r.times[i*2+1],due:r.times[j*2],
-  delay:r.deltas?.[i*2+1]??null,endDelay:r.deltas?.[j*2]??null,stamp:r.stamp,buffer,notice:r.notice,
+  delay:r.deltas?.[i*2+1]??null,endDelay:r.deltas?.[j*2]??null,mirror:!!r.scheduleMirror,stamp:r.stamp,buffer,notice:r.notice,
   board:r.stops[i],alight:r.stops[j],via,points:cutPath(r.path,a,b)}
 }
 export function position(r,t,now=r.fix?.stamp){
@@ -174,7 +214,7 @@ export function position(r,t,now=r.fix?.stamp){
  let k=fix?r.points.findIndex(q=>q[1]>=fix.d-20):i;
  while(k>=0&&k<r.stops.length&&r.skip?.has(k))k++;
  if(k>=r.stops.length)return;
- return {waiting,uid:r.uid,k:r.k,op:r.op,mode:transport(r.op,r.k),x:p.x,z:p.z,gps:!!fix,stamp:fix?.stamp,provider:fix?.source,d:fix?.d??d,speed:fix?0:(linePoint(r,t+2).d-d)/2,gpsSpeed:fix?.speed??fix?.pos?.speed,gpsStopped:fix?.status===1,source:r.source,delay:r.deltas?.[2*k]??null,next:r.stops[k<0?r.stops.length-1:k].name,dest:r.dest}
+ return {waiting,uid:r.uid,k:r.k,op:r.op,mode:transport(r.op,r.k),x:p.x,z:p.z,gps:!!fix,stamp:fix?.stamp,provider:fix?.source,d:fix?.d??d,speed:fix?0:(linePoint(r,t+2).d-d)/2,gpsSpeed:fix?.speed??fix?.pos?.speed,gpsStopped:fix?.status===1,source:r.source,delay:r.deltas?.[2*k]??null,mirror:!!r.scheduleMirror,next:r.stops[k<0?r.stops.length-1:k].name,dest:r.dest}
 }
 
 // Keep schedule projection available to the route math, but never publish it as a vehicle.

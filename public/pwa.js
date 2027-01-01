@@ -5,7 +5,7 @@ function refresh(){
  const msg=document.getElementById('installDetail');
  if(!msg)return;
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- msg.textContent=pending?'Pulsa Instalar para añadir Gasteiz 3D a tus aplicaciones.':ios?'Abre esta página en Safari. Pulsa Compartir, elige Añadir a pantalla de inicio y confirma con Añadir.':'En el menú del navegador, elige Instalar aplicación o Añadir a pantalla de inicio. Si no aparece, abre la web en Chrome, Edge o Safari y revisa el menú Compartir.';
+ msg.textContent=pending?'Pulsa Instalar para añadir EuskaMugi 3D a tus aplicaciones.':ios?'Abre esta página en Safari. Pulsa Compartir, elige Añadir a pantalla de inicio y confirma con Añadir.':'En el menú del navegador, elige Instalar aplicación o Añadir a pantalla de inicio. Si no aparece, abre la web en Chrome, Edge o Safari y revisa el menú Compartir.';
  document.getElementById('installNative').hidden=!pending;
  document.getElementById('installState').textContent=offline==='ready'?'Disponible sin conexión en este dispositivo. Las líneas adicionales y las rutas a pie se guardan al consultarlas y dependen del calendario disponible. Las posiciones GPS, las cámaras y el mapa detallado necesitan conexión.':offline==='preparing'?'Preparando la copia local. Mantén la aplicación abierta unos instantes.':'No se ha podido guardar la copia local en este navegador. La consulta en línea sigue disponible.'
 }
@@ -16,7 +16,7 @@ document.addEventListener('click',e=>{
  let dialog=document.getElementById('pwaGuide');
  if(!dialog){
   dialog=document.createElement('dialog');dialog.id='pwaGuide';dialog.setAttribute('aria-labelledby','installTitle');
-  dialog.innerHTML=`<img src="/icon-192.png" alt="" width="58" height="58"><h2 id="installTitle">Instalar Gasteiz 3D</h2><p id="installDetail"></p><small id="installState" role="status"></small><form method="dialog"><button>Cerrar</button><button type="button" id="installNative">Instalar</button></form>`;
+  dialog.innerHTML=`<img src="/icon-192.png" alt="" width="58" height="58"><h2 id="installTitle">Instalar EuskaMugi 3D</h2><p id="installDetail"></p><small id="installState" role="status"></small><form method="dialog"><button>Cerrar</button><button type="button" id="installNative">Instalar</button></form>`;
   document.body.append(dialog);
   document.getElementById('installNative').onclick=async()=>{
    if(!pending)return;

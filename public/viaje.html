@@ -4,14 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12637a">
-<title>Planificador · Euskamugi</title>
+<title>Entre ciudades · EuskaMugi 3D</title>
+<meta name="description" content="Planificador puerta a puerta y mapas 3D en directo de Bilbao, Donostia y Vitoria-Gasteiz en EuskaMugi 3D.">
+<link rel="canonical" href="https://euskamugi3d.vercel.app/viaje.html">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="EuskaMugi 3D">
+<meta property="og:title" content="Entre ciudades · EuskaMugi 3D">
+<meta property="og:description" content="Planificador puerta a puerta y mapas 3D en directo de Bilbao, Donostia y Vitoria-Gasteiz en EuskaMugi 3D.">
+<meta property="og:url" content="https://euskamugi3d.vercel.app/viaje.html">
+<meta property="og:image" content="https://euskamugi3d.vercel.app/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="/bizi.svg">
 <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Gasteiz 3D">
-<link rel="preload" href="/lib/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="apple-mobile-web-app-title" content="EuskaMugi 3D">
+<link rel="preload" href="/lib/nunito-700Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/lib/leaflet.css">
 <link rel="stylesheet" href="/pwa.css"><link rel="stylesheet" href="/journey.css"><link rel="stylesheet" href="/viaje.css"><link rel="stylesheet" href="/mobility28.css"><link rel="stylesheet" href="/map29.css"><link rel="stylesheet" href="/map-position.css">
 <link rel="stylesheet" href="/urban.css"><link rel="stylesheet" href="/route32.css">
@@ -24,10 +34,10 @@
 <div id="loading" role="status" hidden><img src="/bizi.svg" alt="" width="50"><b><strong id="entryCity"></strong> <em>3D</em></b><small id="loadText"></small><span></span><a id="retryLoad" href="/">Reintentar carga</a></div>
 <script src="/startup.js"></script>
 <header class="tnav">
- <a class="wordmark" href="/" aria-label="Volver a EuskaMugi"><img src="/bizi.svg" alt="" width="34" height="34"><b>Gasteiz <em>3D</em></b></a>
+ <a class="wordmark" href="/" aria-label="Volver a EuskaMugi 3D"><img src="/bizi.svg" alt="" width="34" height="34"><b>EuskaMugi <em>3D</em></b></a>
  <nav aria-label="Movilidad"><button id="plannerTab" aria-pressed="true"><span data-icon="directions"></span>Planificador</button><button id="cityTab" aria-pressed="false"><span data-icon="blocks"></span>Ciudades 3D</button><a href="/conexiones.html"><span data-icon="swap"></span>Conexiones</a></nav>
  <div class="topClock"><b id="localClock"></b><span>Hora local</span></div>
- <button class="installApp" data-install title="Instalar Gasteiz 3D" aria-label="Instalar Gasteiz 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="21" height="21"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+ <button class="installApp" data-install title="Instalar EuskaMugi 3D" aria-label="Instalar EuskaMugi 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="21" height="21"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
 </header>
 <main id="stage">
  <section id="chart" aria-label="Mapa del viaje">
@@ -56,7 +66,7 @@
  <div id="navigation" class="surface">
   <a id="openConnections" href="/conexiones.html" title="Trenes, autobuses interurbanos, BUX, noche y eventos"><span data-icon="swap"></span>Conexiones</a>
   <button id="showFleet" aria-label="Vehículos en marcha" title="Vehículos en marcha"><span data-icon="radar"></span>En marcha</button>
-  <button class="installApp" data-install title="Instalar Gasteiz 3D" aria-label="Instalar Gasteiz 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+  <button class="installApp" data-install title="Instalar EuskaMugi 3D" aria-label="Instalar EuskaMugi 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
   <button id="help" class="icon" title="Controles del mapa" aria-label="Controles del mapa" data-icon="keyboard"></button>
  </div>
 
@@ -64,7 +74,7 @@
 
    <button id="quickPlan" class="surface" aria-label="Planificar ruta"><span data-icon="directions"></span>Ruta</button>
    <button id="sky28" class="surface" hidden></button>
-   <div id="urbanSelection" class="surface" hidden></div>
+   <div id="urbanSelection" class="surface" role="region" aria-label="Ficha seleccionada" hidden></div>
   </div>
   <div id="sky" hidden><canvas id="ground"></canvas><div class="vignette"></div><canvas id="trackCanvas" aria-hidden="true"></canvas><canvas id="fleetCanvas" tabindex="0" aria-label="Mapa tridimensional. Usa las flechas para moverte, Q y E para girar, más y menos para acercarte."></canvas><div id="legend27"><span>Publicada</span><span>Estimada</span><span>Parada</span></div><small id="osm">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Alturas aproximadas</small></div>
   <div id="cities29"><div id="mapCities"></div><select id="light29" aria-label="Luz del mapa" title="Luz del mapa"><option value="day">☀ Día</option><option value="auto">Auto</option><option value="night">☾ Noche</option></select><button id="findMe" type="button" aria-label="Mi ubicación" title="Mi ubicación"></button></div><div id="mapKey28" hidden></div>
@@ -89,13 +99,13 @@
    <section id="inputForm">
     <h1 id="planTitle">Entre ciudades</h1>
     <div class="terminals">
-     <label><i class="startDot" aria-hidden="true">A</i><span>Origen<input id="origin" type="search" aria-label="Origen" autocomplete="off" enterkeyhint="next" placeholder="¿Desde dónde sales?"></span></label>
-     <label><i class="endDot26" aria-hidden="true">B</i><span>Destino<input id="target" type="search" aria-label="Destino" autocomplete="off" enterkeyhint="search" placeholder="¿A dónde vas?"></span></label>
+     <label><i class="startDot" aria-hidden="true">A</i><span>Origen<input id="origin" type="search" aria-label="Origen" autocomplete="off" enterkeyhint="next" placeholder="Calle y portal, parada o ciudad"></span></label>
+     <label><i class="endDot26" aria-hidden="true">B</i><span>Destino<input id="target" type="search" aria-label="Destino" autocomplete="off" enterkeyhint="search" placeholder="¿A dónde vas? (calle, portal o parada)"></span></label>
      <button id="reverse" aria-label="Intercambiar origen y destino" title="Intercambiar origen y destino" data-icon="swap"></button>
     </div>
     <div id="quick"><button id="locate"><span data-icon="locate"></span>Mi ubicación</button><button id="myHouse" hidden><span data-icon="star"></span>Mi casa</button><button id="pin"><span data-icon="pin"></span><span id="pinText">Origen en mapa</span></button></div>
     <div id="message" role="status" hidden></div>
-    <div id="suggestions" hidden></div>
+    <div id="suggestions" aria-live="polite" hidden></div>
     <div id="preferences">
      <div id="prefill" class="notice26" hidden></div>
      <div class="pair">
@@ -121,6 +131,7 @@
      <div id="itOptions" role="group" aria-label="Rutas disponibles"></div>
     </details>
     <div id="liveState" role="status"></div>
+    <div id="routeContext26" aria-live="polite"></div>
     <div id="chain"></div>
     <div id="itActions"><button id="replan" class="go26"><span data-icon="restart"></span>Actualizar rutas</button><button id="returnTrip" class="minor26"><span data-icon="swap"></span>Planificar la vuelta</button></div>
    </section>

@@ -373,6 +373,60 @@ test('Los GTFS reales de TG1 y TG2 no intercambian colores en el corredor centra
    assert.ok(centre.every(p=>Math.sign(p[4])===lane),k);
    directions++
   }
-  assert.ok(directions>=2)
+   assert.ok(directions>=2)
+  }
+ });
+import {readdirSync} from 'node:fs';
+test('Sin enlaces locales rotos y precaché inicial ligero en la PWA',()=>{
+ const publicFiles=new Set(readdirSync('public',{recursive:true}).map(f=>'/'+f.replaceAll('\\','/')));
+ for(const f of readdirSync('public',{recursive:true}).map(f=>f.replaceAll('\\','/')).filter(f=>/\.(?:html|css|js)$/.test(f)&&!f.startsWith('lib/'))){
+  const text=readFileSync('public/'+f,'utf8');
+  for(const [,a,b] of text.matchAll(/(?:href|src)=["'](\/[^"'?#]+)["']|url\(["']?(\/[^"'?#)]+)["']?\)/g)){
+   const target=a||b;
+   if(!target||target==='/'||target.startsWith('/api/'))continue;
+   assert.ok(publicFiles.has(target),f+' -> '+target)
+  }
+ }
+ const sw=swSource();
+ for(const dead of ['/dashboard.js','/tone.js','/brand.svg','/lib/nunito-400Regular.woff'])assert.ok(!sw.includes('"'+dead+'"'),dead);
+ const optFn=new Function('path','return '+sw.match(/const optional=([^;]+);/)[1].replace(/^path=>/,''));
+ for(const deferred of ['/data/model-bi.bin','/data/model-ss.bin','/data/entry-bi.json','/data/entry-ss.json','/data/relief29.bin','/data/stations26.json','/bizi.js','/bizi.css']){
+  assert.ok(sw.includes('"'+deferred+'"'),deferred+' en paths');
+  assert.ok(optFn(deferred),deferred+' bajo demanda')
+ }
+});
+
+import {createHash} from 'node:crypto';
+test('Vercel aplica CSP estricto sincronizado con index.html, rewrites raíz y SEO completo',()=>{
+ const cfg=JSON.parse(readFileSync('vercel.json','utf8'));
+ assert.ok(cfg.rewrites.some(r=>r.source==='/'&&r.destination==='/mapa.html'));
+ assert.ok(cfg.redirects.some(r=>r.source==='/'&&r.destination==='/viaje.html'&&r.has?.some(h=>h.value==='bi')));
+ assert.ok(cfg.redirects.some(r=>r.source==='/'&&r.destination==='/viaje.html'&&r.has?.some(h=>h.value==='ss')));
+ const sec=Object.fromEntries((cfg.headers.find(h=>h.source==='/(.*)')?.headers||[]).map(h=>[h.key,h.value]));
+ for(const key of ['X-Content-Type-Options','Referrer-Policy','X-Frame-Options','Permissions-Policy','Content-Security-Policy']){
+  assert.ok(sec[key],key)
+ }
+ const scriptSrc=sec['Content-Security-Policy'].match(/script-src ([^;]+)/)?.[1]||'';
+ assert.ok(!scriptSrc.includes('unsafe-inline'),'script-src no debe usar unsafe-inline');
+ const indexHtml=readFileSync('public/index.html','utf8');
+ const inlineScript=indexHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(inlineScript,'index.html conserva su script de compatibilidad');
+ const hash='sha256-'+createHash('sha256').update(inlineScript).digest('base64');
+ assert.ok(scriptSrc.includes(`'${hash}'`),'CSP debe incluir el hash exacto del script inline: '+hash);
+ const robots=readFileSync('public/robots.txt','utf8');
+ assert.match(robots,/Disallow:\s*\/api\//);
+ assert.match(robots,/Sitemap:\s*https:\/\/euskamugi3d\.vercel\.app\/sitemap\.xml/);
+ const sitemap=readFileSync('public/sitemap.xml','utf8');
+ for(const url of ['https://euskamugi3d.vercel.app/','https://euskamugi3d.vercel.app/viaje.html','https://euskamugi3d.vercel.app/conexiones.html','https://euskamugi3d.vercel.app/horarios.html']){
+  assert.ok(sitemap.includes(`<loc>${url}</loc>`),url)
+ }
+ for(const page of ['index.html','mapa.html','viaje.html','conexiones.html','horarios.html']){
+  const html=readFileSync('public/'+page,'utf8');
+  assert.match(html,/rel="canonical"/,page);
+  assert.match(html,/property="og:title"/,page);
+  assert.match(html,/property="og:description"/,page);
+  assert.match(html,/property="og:image"/,page);
+  assert.match(html,/name="twitter:card"/,page);
+  if(page!=='index.html')assert.match(html,/rel="preload" href="\/lib\/nunito-700Bold\.woff"/,page)
  }
 });

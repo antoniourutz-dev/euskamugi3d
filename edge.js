@@ -1,12 +1,26 @@
 // Same-origin allowlist for Moveuskadi. No request URLs or credentials are forwarded.
 import photos from './camera-list.json' with {type:'json'};
+import {parseAemetAtomLinks,parseAemetCap,parseEuskalmetAlerts,dedupeWeatherAlerts} from './public/weather-alerts.js';
 const BASE='https://opendata.euskadi.eus/transport/moveuskadi/';
 const headers={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+const noStore={...headers,'Cache-Control':'no-store'};
+const cdnCache=(sMax,swr=Math.min(Math.max(sMax,15),3600),browser=Math.min(sMax,60))=>
+ `public, max-age=${browser}, s-maxage=${sMax}, stale-while-revalidate=${swr}`;
 const cityBase='https://www.vitoria-gasteiz.org/';
 // Paths are closed over the operator list. A client cannot supply an upstream URL.
 const regionalFiles={
  'bilbobus/municipal/positions':'https://www.bilbao.eus/opendata/datos/bilbobus-gtfs-rt',
  'bilbobus/ctb/positions':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/bilbobus-vehicle-positions.pb',
+ 'bizkaibus/positions':'https://baliabideak.bizkaia.eus/Bizkaibus/GTFSRealTime/FeedVehiculos.pb',
+ 'bizkaibus/ctb/trip_updates':'https://baliabideak.bizkaia.eus/Bizkaibus/GTFSRealTime/FeedTripUpdates.pb',
+ 'bizkaibus/alerts':'https://baliabideak.bizkaia.eus/Bizkaibus/GTFSRealTime/FeedAlerts.pb',
+ 'metro_bilbao/ctb/positions':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/metro-bilbao-vehicle-positions.pb',
+ 'metro_bilbao/ctb/trip_updates':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/metro-bilbao-trip-updates.pb',
+ 'metro_bilbao/alerts':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/metro-bilbao-service-alerts.pb',
+ 'la_union/positions':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/la-union-vehicle-positions.pb',
+ 'la_union/alerts':'https://ctb-gtfs-rt.s3.eu-south-2.amazonaws.com/la-union-service-alerts.pb',
+ 'kbus/trip_updates':'https://data.ctb.eus/saeopendata/kbus/FeedTripUpdates.pb',
+ 'lejoan_busa/trip_updates':'https://data.ctb.eus/saeopendata/lejoanbusa/FeedTripUpdates.pb',
  'euskotren/positions':BASE+'euskotren/gtfsrt_euskotren_vehicle_positions.pb',
  'tuvisa/municipal/vehicle_positions':cityBase+'we001/http/vgTransit/realTime/vehiclePositions.pb',
  'tuvisa/municipal/trip_updates':cityBase+'we001/http/vgTransit/realTime/tripUpdates.pb',
@@ -63,13 +77,14 @@ async function cityData(spec,photo=false){
   if(!response.ok||Number(response.headers.get('content-length'))>3500000)throw Error();
   const mime=response.headers.get('content-type')||'';
   if(photo&&!/^image\/(jpeg|png|webp)/i.test(mime))throw Error();
-  const h={...headers,'Content-Type':photo?mime:'application/json','Cache-Control':photo?'no-store':'private, max-age='+ttl};
+  const live=ttl<=15;
+  const h={...headers,'Content-Type':photo?mime:'application/json','Cache-Control':photo?'no-store':cdnCache(ttl,live?15:Math.min(ttl*2,1800),live?0:Math.min(ttl,300))};
   if(response.headers.has('last-modified'))h['Last-Modified']=response.headers.get('last-modified');
   if(photo)return new Response(response.body,{headers:h});
   const payload=await response.json();
   if(!payload||payload.error)throw Error();
   return Response.json(payload,{headers:h});
- }catch{return new Response('Datos no disponibles',{status:503,headers:{'Cache-Control':'no-store'}})}
+ }catch{return new Response('Datos no disponibles',{status:503,headers:noStore})}
 }
 async function trafficNow(c='vg'){
  try{
@@ -88,19 +103,21 @@ async function trafficNow(c='vg'){
       row[key.toLowerCase()]=value.replace(/^<!\[CDATA\[|\]\]>$/g,'').trim().replaceAll('&amp;','&').slice(0,260);
     if(metroArea(c,+row.longitud,+row.latitud))rows.push(row)
   }
-  return Response.json({stamp:stamp/1000,rows},{headers:{...headers,'Cache-Control':'private, max-age=60'}})
- }catch{return new Response('Trafikoa no disponible',{status:503,headers:{'Cache-Control':'no-store'}})}
+  return Response.json({stamp:stamp/1000,rows},{headers:{...headers,'Cache-Control':cdnCache(60,120,30)}})
+ }catch{return new Response('Trafikoa no disponible',{status:503,headers:noStore})}
 }
 // Give the primary feed a head start but never block the whole panel on it.
 async function resilient(main,backup){
  const good=r=>{if(!r.ok)throw Error('Feed unavailable');return r};
  const first=main().then(good);
+ let timer;
  try{
   return await Promise.any([first,(async()=>{
-   const r=await Promise.race([first.catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),2400))]);
+   const r=await Promise.race([first.catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2400)})]);
    return r||good(await backup())
   })()])
- }catch{return new Response('Datos no disponibles',{status:503,headers:{'Cache-Control':'no-store'}})}
+ }catch{return new Response('Datos no disponibles',{status:503,headers:noStore})}
+ finally{clearTimeout(timer)}
 }
 async function cityForecast(id='01059'){
  const r=await fetch('https://www.aemet.es/xml/municipios_h/localidad_h_'+id+'.xml',{signal:AbortSignal.timeout(10500),cf:{cacheTtl:600,cacheEverything:true}});
@@ -126,7 +143,69 @@ async function cityForecast(id='01059'){
   }
  }
  if(!hourly.time.length)throw Error();
- return Response.json({source:'AEMET',daily,hourly},{headers:{...headers,'Cache-Control':'private, max-age=600'}})
+ return Response.json({source:'AEMET',daily,hourly},{headers:{...headers,'Cache-Control':cdnCache(600,1800,300)}})
+}
+const wxAlertCache={data:null,expire:0};
+async function decodeXmlText(r){
+ const bytes=await r.arrayBuffer();
+ if(bytes.byteLength>1500000)throw Error();
+ let text=new TextDecoder().decode(bytes);
+ if(text.includes('\ufffd')&&/encoding=["'](?:ISO-8859-15?|windows-1252)/i.test(text.slice(0,200)))
+  text=new TextDecoder('windows-1252').decode(bytes);
+ return text
+}
+async function aemetAlerts(){
+ const feeds=['https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/rss/CAP_AFAC75_ATOM.xml','https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/rss/CAP_AFAC75_RSS.xml'];
+ let indexXml='';
+ for(const href of feeds){
+  try{
+   const r=await fetch(href,{signal:AbortSignal.timeout(9500),cf:{cacheTtl:300,cacheEverything:true}});
+   if(!r.ok)continue;
+   const text=await decodeXmlText(r);
+   if(/<(?:[\w.-]+:)?(?:feed|rss)\b/i.test(text)){indexXml=text;break}
+  }catch{}
+ }
+ if(!indexXml)throw Error('AEMET CAP no disponible');
+ const links=parseAemetAtomLinks(indexXml,16);
+ if(!links.length)return {stamp:Date.now()/1000,source:'AEMET',alerts:[]};
+ const results=await Promise.allSettled(links.map(async href=>{
+  const r=await fetch(href,{signal:AbortSignal.timeout(8000),cf:{cacheTtl:300,cacheEverything:true}});
+  if(!r.ok)throw Error();
+  return parseAemetCap(await decodeXmlText(r))
+ }));
+ const ok=results.filter(r=>r.status==='fulfilled');
+ if(!ok.length)throw Error('Sin lecturas CAP válidas');
+ return {stamp:Date.now()/1000,source:'AEMET',alerts:dedupeWeatherAlerts(ok.flatMap(r=>r.value))}
+}
+async function euskalmetAlerts(){
+ const env=typeof process!=='undefined'?process.env:null;
+ if(!env?.EUSKALMET_PRIVATE_KEY||!env?.EUSKALMET_EMAIL)return null;
+ const {createSign}=await import('node:crypto');
+ const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
+ const iat=Math.floor(Date.now()/1000);
+ const head=b64({alg:'RS256',typ:'JWT'});
+ const body=b64({aud:'euskalmet.euskadi.eus',iss:env.EUSKALMET_ISS||'euskamugi3d',email:env.EUSKALMET_EMAIL,iat,exp:iat+300,version:'1.0.0'});
+ const sig=createSign('RSA-SHA256').update(head+'.'+body).sign(env.EUSKALMET_PRIVATE_KEY.replace(/\\n/g,'\n'),'base64url');
+ const [y,m,d]=madridDay(Date.now()).split('-');
+ const r=await fetch(`https://api.euskadi.eus/euskalmet/alerts/forRegion/basque_country/at/${y}/${m}/${d}`,{
+  headers:{Authorization:'Bearer '+head+'.'+body+'.'+sig,Accept:'application/json'},
+  signal:AbortSignal.timeout(8500)
+ });
+ if(!r.ok)throw Error();
+ return {stamp:Date.now()/1000,source:'Euskalmet',alerts:dedupeWeatherAlerts(parseEuskalmetAlerts(await r.json()))}
+}
+async function weatherAlerts(city=null){
+ const now=Date.now()/1000;
+ const okHeaders={...headers,'Cache-Control':cdnCache(300,900,180)};
+ try{
+  let data=wxAlertCache.expire>now?wxAlertCache.data:null;
+  if(!data){
+   try{data=await euskalmetAlerts()}catch{data=null}
+   if(!data)data=await aemetAlerts();
+   wxAlertCache.data=data;wxAlertCache.expire=now+300
+  }
+  return Response.json({stamp:data.stamp,source:data.source,alerts:dedupeWeatherAlerts(data.alerts,city,now)},{headers:okHeaders})
+ }catch{return new Response('Avisos meteorológicos no disponibles',{status:503,headers:noStore})}
 }
 async function recentTraffic(c='vg'){
  const civil=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(Date.now());
@@ -143,7 +222,7 @@ async function recentTraffic(c='vg'){
   if(!metroArea(c,+a.longitude,+a.latitude))continue;
   rows.push({tipo:a.incidenceType,causa:a.cause,nivel:a.incidenceLevel,fechahora_ini:a.startDate,carretera:a.road,sentido:a.direction,latitud:a.latitude,longitud:a.longitude,recent:true})
  }
- return Response.json({stamp:Date.now()/1000,rows,partial:true},{headers:{...headers,'Cache-Control':'private, max-age=60'}})
+ return Response.json({stamp:Date.now()/1000,rows,partial:true},{headers:{...headers,'Cache-Control':cdnCache(60,120,30)}})
 }
 // SIRI VM carries an explicit local time for the measurement (not just delivery).
 async function vehicleMonitoring(op){
@@ -159,20 +238,29 @@ async function vehicleMonitoring(op){
    const id=pick('DatedVehicleJourneyRef')||pick('VehicleJourneyRef'),at=pick('LocationRecordedAtTime')||pick('RecordedAtTime');
    if(id&&at)rows.push({id,at,day:pick('DataFrameRef'),route:pick('LineRef')?.replace(/^Line:/,''),lat:Number(pick('Latitude')),lon:Number(pick('Longitude')),delay:pick('PredictionInaccurate')==='false'?pick('Delay'):null})
   }
-  return Response.json(rows,{headers:{...headers,'Cache-Control':'no-store'}})
- }catch{return new Response('Sin posiciones SIRI',{status:503,headers:{'Cache-Control':'no-store'}})}
+  return Response.json(rows,{headers:{...headers,'Cache-Control':cdnCache(15,20,0)}})
+ }catch{return new Response('Sin posiciones SIRI',{status:503,headers:noStore})}
 }
 async function api(url){
  const metro=/^\/api\/metro\/(bi|ss)\/(bike|parking|incident|weather|camera\/(?:gv|df|ay)-\d+)$/.exec(url.pathname);
  if(metro)return metroResponse(metro[1],metro[2]);
  const vm=/^\/api\/(alavabus|pesa|bilbobus)\/siri$/.exec(url.pathname);
  if(vm)return vehicleMonitoring(vm[1]);
+ const wxAlerts=/^\/api\/weather\/alerts(?:\/(vg|bi|ss))?$/.exec(url.pathname);
+ if(wxAlerts)return weatherAlerts(wxAlerts[1]||null);
+ const health=/^\/api\/health\/(vg|bi|ss|ar)$/.exec(url.pathname);
+ if(health)return healthData(health[1]);
+ const air=/^\/api\/air\/(vg|bi|ss|ar)$/.exec(url.pathname);
+ if(air)return airQuality(air[1]);
+ const pollen=/^\/api\/pollen\/(vg|bi|ss)$/.exec(url.pathname);
+ if(pollen)return pollenQuality(pollen[1]);
+ if(url.pathname==='/api/geocode')return geocodeNora(url);
  if(url.pathname==='/api/weather')return resilient(()=>cityData(publicFeeds['/api/weather']),cityForecast);
  if(url.pathname==='/api/incidents')return resilient(trafficNow,recentTraffic);
  const events=/^\/api\/events\/(\d{4})(\d{2})(\d{2})$/.exec(url.pathname);
  if(events){
    const [,y,m,d]=events,stamp=Date.UTC(+y,+m-1,+d);
-   if(Math.abs(stamp-Date.now())>9*86400000||new Date(stamp).toISOString().slice(0,10)!==y+'-'+m+'-'+d)return new Response('Fecha fuera de rango',{status:400});
+   if(Math.abs(stamp-Date.now())>9*86400000||new Date(stamp).toISOString().slice(0,10)!==y+'-'+m+'-'+d)return new Response('Fecha fuera de rango',{status:400,headers:noStore});
    const root='https://api.euskadi.eus/culture/events/v1.0/events/byDate/'+y+'/'+(+m)+'/'+(+d)+'/byMunicipality/1/46';
    const first=await cityData([root+'?_elements=100',1800]);
    if(!first.ok)return first;
@@ -182,15 +270,15 @@ async function api(url){
     const rest=await Promise.allSettled(Array.from({length:pages-1},async (_,i)=>(await cityData([root+'?_elements=100&_page='+(i+2),1800])).json()));
     for(const r of rest)if(Array.isArray(r.value?.items))page.items.push(...r.value.items)
    }
-   return Response.json(page,{headers:{...headers,'Cache-Control':'private, max-age=1800'}})
+   return Response.json(page,{headers:{...headers,'Cache-Control':cdnCache(1800,3600,900)}})
  }
  if(url.pathname==='/api/rail'||url.pathname==='/api/cercanias/gtfs'){
   try{
    const commuter=url.pathname==='/api/cercanias/gtfs';
    const r=await fetch(commuter?'https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip':'https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip',{signal:AbortSignal.timeout(14000),cf:{cacheTtl:3600,cacheEverything:true}});
    if(!r.ok||Number(r.headers.get('content-length'))>(commuter?28311552:8000000))throw Error();
-   return new Response(r.body,{headers:{...headers,'Content-Type':'application/zip','Cache-Control':'private, max-age=1200'}})
-  }catch{return new Response('Renfe no disponible',{status:503})}
+   return new Response(r.body,{headers:{...headers,'Content-Type':'application/zip','Cache-Control':cdnCache(1800,3600,1200)}})
+  }catch{return new Response('Renfe no disponible',{status:503,headers:noStore})}
  }
  const bus=/^\/api\/interurban\/(salidas|llegadas)$/.exec(url.pathname);
  if(bus){
@@ -202,8 +290,8 @@ async function api(url){
       name:p.parada,code:String(p.codigo_linea||'').trim(),company:p.siglas_operador,platform:p.anden||null,notice:typeof p.notificacion==='string'?p.notificacion:'',day:p.fecha_expedicion.replaceAll('-',''),time:3600*Number(p.hora.slice(0,2))+60*Number(p.hora.slice(3)),
       info:[p.siglas_operador,p.anden?'Andén '+p.anden:'Andén pendiente',typeof p.notificacion==='string'?p.notificacion:''].filter(Boolean).join(' · ')
     }));
-    return Response.json(rows,{headers:{...headers,'Cache-Control':'private, max-age=20'}})
-   }catch{return new Response('Estación no disponible',{status:503})}
+    return Response.json(rows,{headers:{...headers,'Cache-Control':cdnCache(20,30,10)}})
+   }catch{return new Response('Estación no disponible',{status:503,headers:noStore})}
  }
  if(Object.hasOwn(publicFeeds,url.pathname))return cityData(publicFeeds[url.pathname]);
  const photo=/^\/api\/camera\/(CM\d{2}(?:_ROI_[1-4])?)$/.exec(url.pathname);
@@ -211,21 +299,21 @@ async function api(url){
  const key=url.pathname.slice(5);
  const alternate=Object.hasOwn(regionalFiles,key)?regionalFiles[key]:null;
  const match=/^\/api\/(tuvisa|euskotren)\/(trip_updates|vehicle_positions|alerts|gtfs)$/.exec(url.pathname);
- if(!match&&!alternate)return new Response('No disponible',{status:404});
+ if(!match&&!alternate)return new Response('No disponible',{status:404,headers:noStore});
  const [,op,type]=match||['','',key.split('/').at(-1)];
  const zip=type==='gtfs',name=zip?'gtfs_'+op+'.zip':'gtfsrt_'+op+'_'+type+'.pb';
  try{
    const r=await fetch(alternate||BASE+op+'/'+name,{redirect:'follow',signal:AbortSignal.timeout(zip?24000:17000),cf:{cacheTtl:zip?1800:10,cacheEverything:true}});
    if(!r.ok||Number(r.headers.get('content-length'))>(key==='bizkaibus/gtfs'?28311552:zip?12582912:5242880))throw Error();
-   return new Response(zip?r.body:await r.arrayBuffer(),{headers:{...headers,'Content-Type':zip?'application/zip':'application/octet-stream','Cache-Control':zip?'private, max-age=1200':'no-store'}});
- }catch{return new Response('Moveuskadi no disponible',{status:503,headers:{'Cache-Control':'no-store'}})}
+   return new Response(zip?r.body:await r.arrayBuffer(),{headers:{...headers,'Content-Type':zip?'application/zip':'application/octet-stream','Cache-Control':zip?cdnCache(1800,3600,1200):cdnCache(10,15,0)}});
+ }catch{return new Response('Moveuskadi no disponible',{status:503,headers:noStore})}
 }
 export default {async fetch(request){
- if(request.method!=='GET'&&request.method!=='HEAD')return new Response(null,{status:405});
+ if(request.method!=='GET'&&request.method!=='HEAD')return new Response(null,{status:405,headers:{...noStore,Allow:'GET, HEAD'}});
  const url=new URL(request.url);
  if(url.pathname.startsWith('/api/'))return api(url);
  const path=url.pathname==='/'?'/index.html':url.pathname;
- if(!Object.hasOwn(assets,path))return new Response('No encontrado',{status:404});
+ if(!Object.hasOwn(assets,path))return new Response('No encontrado',{status:404,headers:noStore});
  const [mime,body]=assets[path];
  const bytes=Uint8Array.from(atob(body),c=>c.charCodeAt(0));
  const decoded=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
@@ -235,8 +323,245 @@ export default {async fetch(request){
 // Metro resources. Callers never choose the host or path of a remote image.
 function metroArea(c,x,y){
  if(c==='vg')return Math.abs(y-42.85)<.05&&Math.abs(x+2.675)<.095;
- const [w,s,e,n]=c==='bi'?[-3.076,43.205,-2.842,43.432]:[-2.056,43.234,-1.760,43.394];
+ const [w,s,e,n]=c==='bi'?[-3.076,43.205,-2.842,43.432]:c==='ar'?[-2.532,43.032,-2.451,43.098]:[-2.056,43.234,-1.760,43.394];
  return x>=w&&x<=e&&y>=s&&y<=n
+}
+const healthUrls={
+ dea:'https://opendata.euskadi.eus/contenidos/ds_localizaciones/desfibriladores/opendata/desfibriladores.geojson',
+ pharmacy:'https://opendata.euskadi.eus/contenidos/ds_localizaciones/farmacias_y_botiquines_euskadi/opendata/farmacias.geojson'
+};
+const healthCache={dea:null,pharmacy:null,asOf:{},expire:0};
+async function loadHealthCatalog(){
+ const now=Date.now()/1000;
+ if(healthCache.expire>now&&(healthCache.dea||healthCache.pharmacy))return healthCache;
+ const read=async kind=>{
+  const r=await fetch(healthUrls[kind],{signal:AbortSignal.timeout(14000),cf:{cacheTtl:43200,cacheEverything:true}});
+  if(!r.ok||+r.headers.get('content-length')>6000000)throw Error();
+  const bytes=await r.arrayBuffer();
+  if(bytes.byteLength>6000000)throw Error();
+  const data=JSON.parse(new TextDecoder().decode(bytes).replace(/^\uFEFF/,''));
+  if(!Array.isArray(data?.features))throw Error();
+  const lm=r.headers.get('last-modified');
+  const asOf=lm&&Number.isFinite(Date.parse(lm))?new Date(Date.parse(lm)).toISOString().slice(0,10):null;
+  const rows=[];
+  for(const f of data.features){
+   const coords=f?.geometry?.type==='Point'?f.geometry.coordinates:null;
+   const lon=Number(coords?.[0]),lat=Number(coords?.[1]);
+   if(!Number.isFinite(lon)||!Number.isFinite(lat))continue;
+   const p=f.properties||{};
+   if(kind==='dea'){
+    rows.push({kind:'dea',id:String(p.codigo_dea||p.numserie||f.id||rows.length),lon:+lon.toFixed(6),lat:+lat.toFixed(6),
+     name:cleanMetro(p.organismo||''),address:cleanMetro(p.direccion||''),municipio:cleanMetro(p.municipio||''),
+     ubicacion:cleanMetro(p.ubicacion||''),horario:cleanMetro(p.horario||'')})
+   }else{
+    rows.push({kind:'pharmacy',id:String(p.idif||p.idp_nora||f.id||rows.length),lon:+lon.toFixed(6),lat:+lat.toFixed(6),
+     name:cleanMetro(p.titular1||''),address:cleanMetro(p.direccion||''),municipio:cleanMetro(p.municipio||''),
+     telefono:cleanMetro(p.telefono||'').replace(/[^\d+\s-]/g,'').trim()})
+   }
+  }
+  return {rows,asOf}
+ };
+ const [deaRes,pharmRes]=await Promise.allSettled([read('dea'),read('pharmacy')]);
+ if(deaRes.status!=='fulfilled'&&pharmRes.status!=='fulfilled')throw Error('Datos sanitarios no disponibles');
+ if(deaRes.status==='fulfilled'){healthCache.dea=deaRes.value.rows;if(deaRes.value.asOf)healthCache.asOf.dea=deaRes.value.asOf}
+ if(pharmRes.status==='fulfilled'){healthCache.pharmacy=pharmRes.value.rows;if(pharmRes.value.asOf)healthCache.asOf.pharmacy=pharmRes.value.asOf}
+ healthCache.expire=now+(deaRes.status==='fulfilled'&&pharmRes.status==='fulfilled'?43200:900);
+ return healthCache
+}
+async function healthData(c){
+ try{
+  const cat=await loadHealthCatalog();
+  const dea=(cat.dea||[]).filter(r=>metroArea(c,r.lon,r.lat));
+  const pharmacy=(cat.pharmacy||[]).filter(r=>metroArea(c,r.lon,r.lat));
+  const dates=[cat.asOf.dea,cat.asOf.pharmacy].filter(Boolean).sort();
+  return Response.json({
+   city:c,source:'Open Data Euskadi · Dpto. de Salud',
+   asOf:dates.at(-1)||madridDay(Date.now()),asOfByKind:{...cat.asOf},
+   counts:{dea:dea.length,pharmacy:pharmacy.length},rows:[...dea,...pharmacy]
+  },{headers:{...headers,'Cache-Control':cdnCache(43200,86400,3600)}})
+ }catch{return new Response('Datos sanitarios no disponibles',{status:503,headers:noStore})}
+}
+const envMunicipalities={vg:['01','059'],bi:['48','020'],ss:['20','069'],ar:['20','055']};
+const airStationsCache={map:null,expire:0};
+const airCityCache=new Map(),pollenCityCache=new Map();
+async function loadAirStations(){
+ const now=Date.now()/1000;
+ if(airStationsCache.map&&airStationsCache.expire>now)return airStationsCache.map;
+ const r=await fetch('https://api.euskadi.eus/air-quality/stations',{signal:AbortSignal.timeout(10500),cf:{cacheTtl:86400,cacheEverything:true}});
+ if(!r.ok)throw Error();
+ const data=await r.json();
+ const map=new Map();
+ for(const f of data?.features||[]){
+  const id=String(f?.properties?.id||'').trim();
+  const coords=f?.geometry?.type==='Point'?f.geometry.coordinates:null;
+  const lon=Number(coords?.[0]),lat=Number(coords?.[1]);
+  if(id&&Number.isFinite(lon)&&Number.isFinite(lat))
+   map.set(id,{lon:+lon.toFixed(6),lat:+lat.toFixed(6),name:cleanMetro(f.properties.name||'')})
+ }
+ airStationsCache.map=map;airStationsCache.expire=now+86400;
+ return map
+}
+const keyPollutants=new Set(['NO2','PM10','PM2,5','PM2.5','O3','SO2']);
+async function airQuality(c){
+ const now=Date.now()/1000;
+ const okHeaders={...headers,'Cache-Control':cdnCache(1800,3600,600)};
+ const cached=airCityCache.get(c);
+ if(cached&&cached.expire>now)return Response.json(cached.data,{headers:okHeaders});
+ try{
+  const [county,mun]=envMunicipalities[c];
+  const to=new Date(),from=new Date(to.getTime()-12*3600*1000);
+  const fmt=d=>d.toISOString().slice(0,16);
+  const url=`https://api.euskadi.eus/air-quality/measurements/hourly/counties/${county}/municipalities/${mun}/from/${fmt(from)}/to/${fmt(to)}`;
+  const [stRes,hrRes]=await Promise.allSettled([
+   loadAirStations(),
+   fetch(url,{signal:AbortSignal.timeout(10500),cf:{cacheTtl:1800,cacheEverything:true}}).then(r=>{if(!r.ok)throw Error();return r.json()})
+  ]);
+  if(hrRes.status!=='fulfilled'||!Array.isArray(hrRes.value))throw Error('Sin lecturas de aire');
+  const stationsMap=stRes.status==='fulfilled'?stRes.value:new Map();
+  const hours=[...hrRes.value].sort((a,b)=>(Date.parse(b?.date)||0)-(Date.parse(a?.date)||0));
+  const picked=new Map();
+  for(const hr of hours){
+   if(!hr?.date||!Array.isArray(hr.station))continue;
+   for(const s of hr.station){
+    const id=String(s?.id||'').trim(),idx=cleanMetro(s?.airQualityStation||'');
+    if(!id||!idx||picked.has(id))continue;
+    const meta=stationsMap.get(id);
+    const rated=(s.measurements||[]).filter(m=>m?.airquality&&Number.isFinite(Number(m.value)))
+     .sort((a,b)=>Number(keyPollutants.has(b.name))-Number(keyPollutants.has(a.name)))
+     .slice(0,3)
+     .map(m=>({name:cleanMetro(m.name),value:Number(m.value),unit:cleanMetro(m.unit||''),index:cleanMetro(m.airquality)}));
+    picked.set(id,{
+     id,name:cleanMetro(s.name||meta?.name||''),
+     lon:meta?.lon??null,lat:meta?.lat??null,
+     index:idx,at:hr.date,pollutants:rated
+    })
+   }
+  }
+  const data={city:c,source:'Open Data Euskadi · Red de Calidad del Aire',hourlyLag:true,stations:[...picked.values()]};
+  airCityCache.set(c,{data,expire:now+1800});
+  return Response.json(data,{headers:okHeaders})
+ }catch{return new Response('Calidad del aire no disponible',{status:503,headers:noStore})}
+}
+async function pollenQuality(c){
+ const now=Date.now()/1000;
+ const okHeaders={...headers,'Cache-Control':cdnCache(21600,43200,3600)};
+ const cached=pollenCityCache.get(c);
+ if(cached&&cached.expire>now)return Response.json(cached.data,{headers:okHeaders});
+ try{
+  const mun=envMunicipalities[c][1];
+  const from=madridDay(Date.now()-10*86400000),to=madridDay(Date.now());
+  const url=`https://api.euskadi.eus/pollen-quality/measurements/municipalities/${mun}/from/${from}/to/${to}`;
+  const r=await fetch(url,{signal:AbortSignal.timeout(10500),cf:{cacheTtl:21600,cacheEverything:true}});
+  if(!r.ok)throw Error();
+  const rows=await r.json();
+  if(!Array.isArray(rows))throw Error();
+  const valid=rows.filter(e=>e?.date&&Array.isArray(e.measurements)&&e.measurements.length>0)
+   .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const top=valid[0]||null;
+  let latest=null;
+  if(top){
+   const named=top.measurements.filter(m=>m?.specieId!=='no_identificados'&&Number(m?.pollenCount)>0);
+   const pool=named.length?named:top.measurements.filter(m=>Number(m?.pollenCount)>0);
+   const species=[...pool].sort((a,b)=>Number(b.pollenCount)-Number(a.pollenCount)).slice(0,3)
+    .map(m=>({id:cleanMetro(m.specieId||''),name:cleanMetro(m.specieName||m.specieId||''),count:Number(m.pollenCount)}));
+   latest={date:String(top.date).slice(0,10),total:Number(top.measurementsTotalCount)||species.reduce((n,s)=>n+s.count,0),species}
+  }
+  const data={city:c,source:'Open Data Euskadi · Red de Polen',capitalsOnly:true,latest};
+  pollenCityCache.set(c,{data,expire:now+21600});
+  return Response.json(data,{headers:okHeaders})
+ }catch{return new Response('Datos de polen no disponibles',{status:503,headers:noStore})}
+}
+const noraBase='https://www.geo.euskadi.eus/t17iApiRestWar/rest/v1';
+const geocodeCache=new Map();
+const citySuffixes=[
+ [/(?:,|\s)+vitoria[\s-]*gasteiz$/i,'vg'],[/(?:,|\s)+(?:vitoria|gasteiz)$/i,'vg'],
+ [/(?:,|\s)+(?:bilbao|bilbo)$/i,'bi'],
+ [/(?:,|\s)+(?:donostia[\s/]*san\s+sebasti[aá]n|san\s+sebasti[aá]n|donostia|donosti)$/i,'ss'],
+ [/(?:,|\s)+(?:arrasate|mondrag[oó]n)$/i,'ar']
+];
+function parseGeocodeQuery(raw,requestedCity){
+ let q=String(raw||'').trim().replace(/\s+/g,' ');
+ if(q.length<2||q.length>80||!/^[\p{L}\p{N}\s'.,°º/-]+$/u.test(q))return null;
+ let inferredCity=null;
+ if(!requestedCity){
+  for(const [rx,code] of citySuffixes){
+   if(rx.test(q)&&q.replace(rx,'').trim().length>=2){q=q.replace(rx,'').trim();inferredCity=code;break}
+  }
+ }
+ let portal='',bis='';
+ const m=/^(.*?)(?:\s*,\s*|\s+n[º°.]?\s*|\s+)(\d{1,4})(?:\s*([a-zA-Z]))?$/.exec(q);
+ if(m&&m[1].trim().length>=2){q=m[1].trim();portal=m[2];bis=(m[3]||'').toUpperCase()}
+ const stripped=q.replace(/^(?:calle|c\/|avenida|avda\.?|av\.|plaza|pza\.?|paseo|kalea|hiribidea|pasealekua|zumardia)\s+/i,'').trim();
+ if(stripped.length>=2)q=stripped;
+ if(q.length<2)return null;
+ return {street:q,portal,bis,inferredCity}
+}
+async function noraJSON(href){
+ const r=await fetch(href,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000),cf:{cacheTtl:600,cacheEverything:true}});
+ if(!r.ok)throw Error('NORA '+r.status);
+ return r.json()
+}
+async function geocodeNora(url){
+ const rawQ=url.searchParams.get('q')||'';
+ const rawC=url.searchParams.get('c')||'';
+ const reqCity=Object.hasOwn(envMunicipalities,rawC)?rawC:null;
+ const parsed=parseGeocodeQuery(rawQ,reqCity);
+ if(!parsed)return Response.json({error:'Consulta no válida',results:[]},{status:400,headers:noStore});
+ const targets=reqCity?[reqCity]:parsed.inferredCity?[parsed.inferredCity]:['vg','bi','ss'];
+ const key=targets.join(',')+'|'+parsed.street.toLowerCase()+'|'+parsed.portal+parsed.bis;
+ const now=Date.now()/1000,okHeaders={...headers,'Cache-Control':cdnCache(600,1800,300)};
+ const cached=geocodeCache.get(key);
+ if(cached&&cached.expire>now)return Response.json(cached.data,{headers:okHeaders});
+ try{
+  const streetJobs=await Promise.allSettled(targets.map(async c=>{
+   const [prov,mun]=envMunicipalities[c];
+   const list=await noraJSON(`${noraBase}/calles?descCalle=${encodeURIComponent(parsed.street)}&provinciaId=${prov}&municipioId=${mun}&withParents=false`);
+   return Array.isArray(list)?list.slice(0,4).map(st=>({c,st})):[]
+  }));
+  if(streetJobs.every(j=>j.status==='rejected'))throw Error('NORA no disponible');
+  const normQ=parsed.street.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const streets=streetJobs.flatMap(j=>j.value||[]).sort((a,b)=>{
+   const label=x=>String(x.st.descripcionCastellano||x.st.descripcionBilingue||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+   const score=x=>{const l=label(x);return l===normQ?0:l.startsWith(normQ)?1:2};
+   return score(a)-score(b)
+  }).slice(0,4);
+  const portalJobs=await Promise.allSettled(streets.map(async ({c,st})=>{
+   let list=[],exactPortal=false;
+   if(parsed.portal){
+    const hit=await noraJSON(`${noraBase}/calle/${encodeURIComponent(st.id)}/portales?portalNum=${encodeURIComponent(parsed.portal)}&withParents=false`);
+    if(Array.isArray(hit)&&hit.length){list=hit;exactPortal=true}
+   }
+   if(!list.length){
+    const all=await noraJSON(`${noraBase}/calle/${encodeURIComponent(st.id)}/portales?withParents=false`);
+    if(Array.isArray(all)&&all.length)list=[all[Math.floor(all.length/2)]]
+   }
+   const streetName=cleanMetro(st.descripcionCastellano||st.descripcionBilingue||st.descripcionEuskera||'');
+   const locality=cleanMetro(st.localidad?.[0]?.descripcionOficial||'');
+   const chosen=parsed.bis&&list.length>1?list.filter(p=>String(p.bis||'').toUpperCase()===parsed.bis):list;
+   return (chosen.length?chosen:list).slice(0,2).map(p=>{
+    const lat=Number(p.latETRS89),lon=Number(p.lonETRS89);
+    if(!Number.isFinite(lat+lon)||!metroArea(c,lon,lat))return null;
+    const num=cleanMetro([p.numero,p.bis].filter(Boolean).join(' '));
+    return {
+     id:'nora-'+String(p.id||st.id),
+     name:exactPortal&&num?streetName+', '+num:streetName,
+     street:streetName,portal:num,exactPortal,
+     cp:cleanMetro(p.codigoPostal||''),locality,
+     acepcion:cleanMetro(p.acepcion||''),c,
+     lat:+lat.toFixed(6),lon:+lon.toFixed(6)
+    }
+   }).filter(Boolean)
+  }));
+  const seen=new Set(),results=[];
+  for(const r of portalJobs.flatMap(j=>j.value||[])){
+   if(seen.has(r.id))continue;seen.add(r.id);results.push(r);
+   if(results.length>=6)break
+  }
+  const data={query:rawQ.trim(),source:'Callejero oficial NORA · Gobierno Vasco',results};
+  if(geocodeCache.size>=200)geocodeCache.delete(geocodeCache.keys().next().value);
+  geocodeCache.set(key,{data,expire:now+600});
+  return Response.json(data,{headers:okHeaders})
+ }catch{return new Response('Callejero NORA no disponible',{status:503,headers:noStore})}
 }
 const metroBike={
  bi:'https://bilbao.publicbikesystem.net/customer/gbfs/v3.0/station_status',
@@ -318,7 +643,7 @@ async function metroRoad(c){
  }))
 }
 async function metroPhoto(c,id){
- if(photos[id]!==c)return new Response(null,{status:404});
+ if(photos[id]!==c)return new Response(null,{status:404,headers:noStore});
  const [provider,ref]=id.split('-');
  const url={ay:'https://www.geobilbao.eus/geobilbao/api/cameraImage/GEOBILBAO_CamarasMunicipales/'+ref,
   df:'https://www.bizkaimove.eus/camaras/cam'+ref+'.jpg',
@@ -341,14 +666,15 @@ async function metroResponse(c,type){
    return await resilient(()=>cityData([url,ttl]),()=>cityForecast(c==='bi'?'48020':'20069'))
   }
   const key=c+type,old=metroCache.get(key),stamp=Date.now()/1000;
-  if(old&&old.expire>stamp)return Response.json(old.data,{headers:meterHeaders});
+  const ttl=type==='incident'?60:25,okHeaders={...headers,'Cache-Control':cdnCache(ttl,ttl*2,0)};
+  if(old&&old.expire>stamp)return Response.json(old.data,{headers:okHeaders});
   const requests=type==='parking'?{pk:metroParking(c)}:type==='incident'?{ct:metroStreet(c),tr:metroRoad(c)}:
    c==='bi'?{bi:metroBikes(c),bw:metroBikes('bw')}:{ss:metroBikes(c)};
   const result=await Promise.allSettled(Object.values(requests));
   const missing=Object.keys(requests).filter((k,i)=>result[i].status==='rejected');
   if(missing.length===result.length)throw Error();
   const rows=result.flatMap(r=>r.value||[]),data={stamp,missing,rows,partial:rows.some(a=>a.partial)};
-  metroCache.set(key,{data,expire:stamp+(type==='incident'?65:25)});
-  return Response.json(data,{headers:meterHeaders})
+  metroCache.set(key,{data,expire:stamp+ttl});
+  return Response.json(data,{headers:okHeaders})
  }catch{return emptyMetro()}
 }

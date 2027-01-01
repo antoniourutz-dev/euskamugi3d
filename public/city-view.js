@@ -1,7 +1,7 @@
 // Camera geometry shared by the three cities. CSS dimensions and ground metres.
 export const smallView=(w=innerWidth,h=innerHeight)=>w<=760||h<=510;
 export function viewOffset(w,h,left,right,simulation=false){
- if(!smallView(w,h))return {ox:((left?left+20:0)-right-76)/2,oy:simulation?-13:3};
+ if(!smallView(w,h))return {ox:((left?left+20:0)-(right?right+144:76))/2,oy:simulation?-13:3};
  if(!right)return {ox:0,oy:simulation?-9:9};
  return h<=510?{ox:w*.15,oy:0}:{ox:0,oy:-Math.min(173,h*.207)}
 }

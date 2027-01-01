@@ -6,16 +6,16 @@ import {compileArea,centres,areaOps,opName,readGraph,town,timetableOps} from './
 import {streetGraph} from './graph.js';
 import {compileRegion,pack,unpack,mergeStation} from './regional.js';
 import {decode,local} from './realtime.js';
-import {busData,railData} from './link-live.js';
+import {busData,mergeBusData,railData} from './link-live.js';
 import {sceneData} from './geometry27.js';
 import {municipal,hasRT} from './metropolitan.js';
-import {positions,clockAt,vehicleFeed} from './tracking.js';
+import {alternatives,positions,clockAt,vehicleFeed} from './tracking.js';
 import {networkAtlas} from './network27.js';
-import {patterns,vitoriaRuns,areaRuns,regionalRuns,publishedPosition,ride,fresh} from './services26.js';
+import {patterns,vitoriaRuns,areaRuns,regionalRuns,publishedPosition,ride,fresh,extractAlerts} from './services26.js';
 import {journeyEngine,evaluateLink} from './through.js';
 const programs=new Map(),graphs=new Map(),raw={},fetched={},pending={},base='/data/';
 const limit=(promise,ms)=>Promise.race([promise,new Promise(resolve=>setTimeout(resolve,ms))]);
-let sceneAtlas,atlas,scene=[],lastId=0,sceneTown,sceneDay;
+let sceneAtlas,atlas,scene=[],sceneAlerts=[],lastId=0,sceneTown,sceneDay;
 const json=async path=>{const r=await fetch(path);if(!r.ok)throw Error('Datos no disponibles');return r.json()};
 const regional=op=>['la_union','rail','alavabus'].includes(op);
 const supports=(bundle,op,day)=>!!bundle&&(op==='vg'?covered(bundle,day):bundle.dates?.indexOf(day)>0);
@@ -80,14 +80,19 @@ function requests(ops,needGps){
    if(op!=='tolosa')paths.add(op+'/trip_updates');
    paths.add(op+'/alerts')
   }else if(municipal[op]){
-   if(['bizkaibus','ekialdebus'].includes(op))paths.add(op+'/trip_updates');
+   if(['bizkaibus','ekialdebus','kbus','lejoan_busa'].includes(op))paths.add(op+'/trip_updates');
+   if(op==='bizkaibus')paths.add('bizkaibus/ctb/trip_updates');
    if(hasRT.has(op)){
     paths.add(op+'/positions');
     if(op!=='erandio_busa')paths.add(op+'/alerts')
    }
-  }else if(op!=='la_union'){
+  }else if(op==='la_union'){
+   paths.add('la_union/alerts');
+   if(needGps)paths.add('la_union/positions')
+  }else{
    if(!['bilbobus','arrasate'].includes(op))paths.add(op+'/trip_updates');
-   if(!['bilbobus','metro_bilbao'].includes(op))paths.add(op+'/alerts');
+   if(op==='metro_bilbao')paths.add('metro_bilbao/ctb/trip_updates');
+   if(op!=='bilbobus')paths.add(op+'/alerts');
    if(op==='alavabus')paths.add('alavabus/siri');
    paths.add(op+'/positions')
   }
@@ -99,8 +104,9 @@ async function readLive(path){
  if(pending[path])return pending[path];
  return pending[path]=(async()=>{
   try{
-   if(path==='bilbobus/positions'||path==='pesa/positions'){
-    raw[path]=await vehicleFeed(path.split('/')[0]);return
+   const baseOp=path.endsWith('/positions')?path.slice(0,-10):'';
+   if(baseOp&&Object.hasOwn(alternatives,baseOp)){
+    raw[path]=await vehicleFeed(baseOp);return
    }
    const r=await fetch('/api/'+path,{cache:'no-store',signal:AbortSignal.timeout(9000)});
    if(!r.ok)return;
@@ -238,7 +244,7 @@ async function load(q,withStreet){
  if(first)await results;
  const rt=Promise.allSettled(paths.map(readLive));
  const [schedule]=await Promise.all([results,work,limit(rt,first?0:kindWait(q))]);
- const now=Date.now()/1000,clock=clockAt(day,local(now)),rows=[],status=[],loc={};
+ const now=Date.now()/1000,clock=clockAt(day,local(now)),rows=[],status=[],loc={},alerts=[];
  for(const op of ops)loc[op]=boardOnly?raw[op+'/siri']:raw[(commuter(op)?'cercanias':op)+'/positions'];
  loc.siri=raw['alavabus/siri'];
  const catalog=[],missing=[];
@@ -247,32 +253,37 @@ async function load(q,withStreet){
   const op=ops[i],name=op==='vg'?'TUVISA y tranvía':opName[op];
   if(answer.status!=='fulfilled'){status.push({op,name,missing:true});continue}
   const data=answer.value;
+  let ps=null;
   if(q.kind==='town'&&data.patterns&&op!=='vg'){
-   const ps=patterns(data),keys=new Set(ps.map(p=>p.k));
+   ps=patterns(data);
+   const keys=new Set(ps.map(p=>p.k));
    for(const p of ps)if(!q.activeKeys||q.activeKeys.has(p.k))catalog.push({...p,name:data.routeNames?.[p.k]});
    if(op==='bilbobus'||op==='dbus')for(const [k,name] of Object.entries(data.routeNames||{}))if(!keys.has(k))missing.push({k,name,op})
   }
   if(q.entry&&!supports(data,op,day)){
    status.push({op,name,missing:true,expired:true});continue
   }
-  const changes=commuter(op)?railData(raw['cercanias/live']):op==='rail'?railData(raw['rail/live']):busData(raw[op+'/trip_updates']);
+  const changes=commuter(op)?railData(raw['cercanias/live']):op==='rail'?railData(raw['rail/live']):
+   ['bizkaibus','metro_bilbao'].includes(op)?mergeBusData(busData(raw[op+'/trip_updates']),busData(raw[op+'/ctb/trip_updates'])):busData(raw[op+'/trip_updates']);
   const feed=current?{changes,alerts:raw[op+'/alerts']}:null;
-  let updates=0,n=0;
+  if(current&&q.kind==='town'&&raw[op+'/alerts'])alerts.push(...extractAlerts(op,raw[op+'/alerts'],ps||patterns(data),now));
+  let updates=0,n=0,mirror=false;
   for(const shift of shifts){
    const trips=op==='vg'?vitoriaRuns(data,day,shift,current?raw:{},now):regional(op)?
     regionalRuns(data,atlas,day,shift,feed,current?loc:{},now):areaRuns(data,day,shift,feed,current?loc:{},now,q.activeKeys,byOp?.get(op));
    for(const r of trips){
     if(shift===0){n++;if(op==='vg'&&q.kind==='town')catalog.push(r)}
     if(r.deltas?.some(d=>d!=null))updates++;
+    if(r.scheduleMirror)mirror=true;
     if(q.kind==='town'&&(r.at.at(-1)<clock-60||r.at[0]>clock+10800))continue;
     if(withStreet&&shift===1&&r.at[0]>q.time+90000)continue;
     rows.push(r)
    }
   }
-  status.push({op,name,updated:data.day||data.start,updates,n,sources:current?loc[op]?.sources:null})
+  status.push({op,name,updated:data.day||data.start,updates,n,mirror,sources:current?loc[op]?.sources:null})
  }
  if(paths.includes(boardPath))platforms(rows,day,departures,raw[boardPath],now);
- return {rows,clock,status,catalog,missing}
+ return {rows,clock,status,catalog,missing,alerts}
 }
 function displayFleet(id,includeStops,q){
  const observed=Date.now()/1000,t=clockAt(sceneDay,local(observed)),vehicles=[],stops=new Map();
@@ -284,7 +295,7 @@ function displayFleet(id,includeStops,q){
    const s=r.stops[i];
    if(r.skip?.has(i)||r.points[i][3]||r.at[2*i+1]<t||!r.stops[i+1])continue;
    if(!stops.has(s.key))stops.set(s.key,{...s,times:[]});
-   stops.get(s.key).times.push([r.k,r.at[2*i+1],r.dest,r.deltas?.[2*i+1]??null,r.uid,sceneAtlas.byPattern.get(r.points)])
+   stops.get(s.key).times.push([r.k,r.at[2*i+1],r.dest,r.deltas?.[2*i+1]??null,r.uid,sceneAtlas.byPattern.get(r.points),!!r.scheduleMirror])
   }
  }
  if(includeStops){
@@ -297,7 +308,7 @@ function displayFleet(id,includeStops,q){
    })})
   }
  }
- return {id,kind:'fleet',vehicles,stops:includeStops?[...stops.values()]:undefined}
+ return {id,kind:'fleet',vehicles,stops:includeStops?[...stops.values()]:undefined,alerts:includeStops?sceneAlerts:undefined}
 }
 export function localBoard(data,day,changes,now){
  const board={salidas:[],llegadas:[],day,stations:[]};
@@ -354,7 +365,7 @@ export async function handle(q){
  if(kind==='town'){
   const view=await demand(q);
   if(lastId!==id)return;
-  const {rows,status,catalog,missing}=await load({...q,...view,a:{c:q.c},b:{c:q.c}},false);
+  const {rows,status,catalog,missing,alerts}=await load({...q,...view,a:{c:q.c},b:{c:q.c}},false);
   if(lastId!==id)return;
   const key=[id,q.day,...(view.activeKeys||[]),...status.map(s=>s.op+'-'+s.updated)].join('|');
   const changed=sceneAtlas?.key!==key||q.c==='vg';
@@ -367,7 +378,7 @@ export async function handle(q){
    }
   }
   renew({...q,...view},status);
-  scene=rows;sceneTown=q.c;sceneDay=q.day;
+  scene=rows;sceneAlerts=alerts;sceneTown=q.c;sceneDay=q.day;
   self.postMessage({...displayFleet(id,true,q),status,net:changed?sceneAtlas.net:undefined});return
  }
  const {rows,clock,status}=await load(q,kind==='plan');

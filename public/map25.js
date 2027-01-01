@@ -18,7 +18,7 @@ const place=s=>s.hub?'Vitoria-Gasteiz':cityName(s);
 const journey=r=>place(r.stops[0])+' → '+place(r.stops.at(-1));
 const chip=s=>`<span class="fix ${'gpsFix'}">${esc(s.label)}</span>`;
 const tag=r=>`<span class="netTag ${r.op==='rail'?'train':''}">${symbol(r,16)}${esc(code(r))}</span>`;
-const syncOps=['rail','siri','alavabus','pesa'];
+const syncOps=['rail','siri','alavabus','pesa','la_union'];
 const vg=[42.853,-2.678];
 const region=[[42.52,-3.18],[43.44,-1.89]];
 const towns=[['Vitoria-Gasteiz',42.846,-2.673],['Bilbao',43.264,-2.93],['Donostia',43.319,-1.982],['Pamplona',42.816,-1.645],['Arrasate',43.065,-2.49],['Miranda',42.686,-2.948],['Logroño',42.462,-2.447],['Eibar',43.184,-2.471],['Burgos',42.343,-3.698],['Tolosa',43.135,-2.074],['Irun',43.338,-1.789]];

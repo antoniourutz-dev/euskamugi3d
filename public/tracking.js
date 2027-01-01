@@ -80,9 +80,10 @@ function delaySiri(s){
 export function positions(op,payload,now=Date.now()/1000,modified){
  const map=new Map();
  function put(id,stamp,lat,lon,day,route,source,delay,published=false,speed,status){
-  if(!id||!fresh(stamp,now,source==='SIRI'?180:100)||!(lat>35&&lat<45&&lon>-10&&lon<5))return;
+  const tid=typeof id==='string'?id.trim():id,rid=typeof route==='string'?route.trim()||null:route;
+  if(!tid||!fresh(stamp,now,source==='SIRI'?180:100)||!(lat>35&&lat<45&&lon>-10&&lon<5))return;
   const [x,z]=project(lon,lat);
-  map.set(id,{x,z,stamp,day,route,source,delay,published,...(Number.isFinite(speed)?{speed}:{}),...(Number.isFinite(status)?{status}:{})})
+  map.set(tid,{x,z,stamp,day,route:rid,source,delay,published,...(Number.isFinite(speed)?{speed}:{}),...(Number.isFinite(status)?{status}:{})})
  }
  if(op==='rail'){
   const t=Number(payload?.header?.timestamp),m=Number(modified);
@@ -119,7 +120,10 @@ async function readPositions(op,url){
 }
 export const alternatives={
  bilbobus:[['bilbobus/positions','Moveuskadi'],['bilbobus/municipal/positions','Ayuntamiento de Bilbao'],['bilbobus/ctb/positions','CTB'],['bilbobus/siri','SIRI']],
- pesa:[['pesa/positions','Moveuskadi'],['pesa/siri','SIRI']]
+ pesa:[['pesa/positions','Moveuskadi'],['pesa/siri','SIRI']],
+ bizkaibus:[['bizkaibus/positions','CTB · Bizkaibus']],
+ metro_bilbao:[['metro_bilbao/positions','Moveuskadi'],['metro_bilbao/ctb/positions','CTB']],
+ la_union:[['la_union/positions','CTB']]
 };
 export async function vehicleFeed(op){
  const sources=alternatives[op];

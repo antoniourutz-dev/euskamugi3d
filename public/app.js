@@ -25,8 +25,12 @@ import {streetData,addStreet} from './street-data.js';
 import {prepareCity} from './architecture.js';
 import {addUrban,urbanData} from './urban.js';
 import {streetNames,loadStreetNames} from './street-names.js';
-let plan,dir,hubs,placesData,advisor;
-let mob,mobTab=false,lastDetails='',lastHead='';
+import {loadFavorites,isFavoriteStop,toggleFavoriteStop} from './favorites.js';
+import {fetchHealth,nearestHealthSummary,formatPhone} from './health-data.js';
+import {fetchAir,fetchPollen,nearestAirStation,formatAirSummary,formatPollenSummary} from './env-data.js';
+import {createNoraLookup} from './nora.js';
+let plan,dir,hubs,placesData,advisor,healthDataVG=null,healthLoadingVG=false,airDataVG=null,pollenDataVG=null,envLoadingVG=false;
+let mob,mobTab=false,lastDetails='',lastHead='',lastFavUI='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]));
 const clean=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
@@ -87,14 +91,49 @@ function spot(id){
  const dist=m?clamp(m.radius*(compact()?9:6.4),225,1400):1180;
  cam.move({x:m?.x??p.x,z:m?.z??p.z,dist,tilt:m?49:44,yaw:m?-24:0,...offset()});
 }
-async function nearbyServices(anchor){
+async function nearbyServices(anchor,initialKind=''){
  const {services}=await import('./services.js');
  const me=mob.here?{...mob.here,name:'Mi ubicación',ico:'locate'}:null;
- services({city:'vg',anchor:anchor||me||cam.target,
+ services({city:'vg',anchor:anchor||me||cam.target,initialKind,
   view:p=>{
    openPanel({service:p});
    cam.move({x:p.x,z:p.z,dist:640,tilt:34,...offset()})
   },plan:p=>plan.start(p.serviceFrom||me,p)})
+}
+function ensureHealthVG(){
+ if(healthDataVG||healthLoadingVG)return;
+ healthLoadingVG=true;
+ fetchHealth('vg').then(d=>{if(d){healthDataVG=d;if(pick?.sid)renderPanel()}}).finally(()=>{healthLoadingVG=false})
+}
+function stopHealthHTML(s){
+ ensureHealthVG();
+ if(!healthDataVG)return '';
+ const sum=nearestHealthSummary(healthDataVG,'vg',s);
+ if(!sum.dea&&!sum.pharmacy)return '';
+ const fmtDist=m=>m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':m+' m';
+ return '<div class="stopHealth" role="group" aria-label="Salud cerca de esta parada">'+
+  (sum.dea?'<button type="button" data-services-kind="dea" aria-label="Desfibriladores cercanos · el más próximo a '+fmtDist(sum.dea.meters)+'">'+icon('dea',16)+'<span>DEA · '+fmtDist(sum.dea.meters)+'</span></button>':'')+
+  (sum.pharmacy?'<button type="button" data-services-kind="pharmacy" aria-label="Farmacias cercanas · la más próxima a '+fmtDist(sum.pharmacy.meters)+'">'+icon('health',16)+'<span>Farmacia · '+fmtDist(sum.pharmacy.meters)+'</span></button>':'')+
+  '<a class="dutyLink" href="'+esc(sum.duty.url)+'" target="_blank" rel="noopener noreferrer">'+esc(sum.duty.label)+' ↗</a></div>'
+}
+function ensureEnvVG(){
+ if(envLoadingVG||airDataVG||pollenDataVG)return;
+ envLoadingVG=true;
+ Promise.all([fetchAir('vg'),fetchPollen('vg')]).then(([a,p])=>{
+  if(a)airDataVG=a;
+  if(p)pollenDataVG=p;
+  if((a||p)&&pick?.sid)renderPanel()
+ }).finally(()=>{envLoadingVG=false})
+}
+function stopEnvHTML(s){
+ ensureEnvVG();
+ const air=formatAirSummary(nearestAirStation(airDataVG,s));
+ const pollen=formatPollenSummary(pollenDataVG,'vg');
+ if(!air&&!pollen)return '';
+ return '<div class="envNote"'+(air?' data-air="'+esc(air.level)+'"':'')+' aria-label="Calidad del aire y polen">'+
+  (air?'<b>'+icon('leaf',15)+' '+esc(air.title)+'</b><span>'+esc(air.detail)+'</span><small>'+esc(air.meta)+'</small>':'')+
+  (pollen?'<div class="pollenRow"><strong>'+esc(pollen.title)+'</strong><small>'+esc(pollen.detail)+'</small></div>':'')+
+  '</div>'
 }
 function chosenPoint(){
  if(pick?.service)return pick.service;
@@ -268,11 +307,16 @@ function lineState(){
  }
  lastSecond=-1;dirty();
 }
-function renderSearch(){
- const q=clean($('query').value);
+let mainNoraState={query:'',loading:false,results:[],error:false};
+const mainNora=createNoraLookup(next=>{
+ mainNoraState=next;
+ if(!$('results').hidden&&$('query').value.trim()===next.query)renderSearch(true)
+});
+function renderSearch(fromNora=false){
+ const rawQ=$('query').value.trim(),q=clean(rawQ);
  const visible=!!q||document.activeElement===$('query');
  $('results').hidden=!visible;tabState();
- if(!visible){refreshClips();return}
+ if(!visible){mainNora.cancel();refreshClips();return}
  let text='';
  const keys=[...primary,...extra].filter(k=>clean(lineLabel(k)+' '+nameOf(net,k)+' '+(k.startsWith('TG')?'tranvía':'autobús')).includes(q)||q===clean(k));
  for(let k of keys.slice(0,q?8:4))text+='<button class="item" data-line="'+esc(k)+'">'+chip(k)+'<span>'+esc(nameOf(net,k))+'</span>'+icon('right',15)+'</button>';
@@ -281,20 +325,58 @@ function renderSearch(){
  for(let s of matches.slice(0,24))text+='<button class="item" data-sid="'+esc(s.id)+'"><span>'+icon('pin',18)+'</span><span>'+esc(s.name)+'<small>'+esc(s.lines.map(lineLabel).join(' · '))+(s.code?' · Nº '+esc(s.code):'')+'</small></span>'+icon('right',15)+'</button>';
  const places=mob.search(q);
  text=mobTab||/taxi|camara|bici|bike|parking|trafico/.test(q)?places+text:text+places;
- const locations=dir.search(q,q?7:3,true).map(p=>dir.row(p)).join('');
+ const dirHits=dir.search(q,q?7:3,true);
+ const locations=dirHits.map(p=>dir.row(p)).join('');
  text=keys.length&&q&&q.length<=3?text+locations:locations+text;
- $('results').innerHTML=text||'<p>No se han encontrado paradas ni líneas.</p>';
+ if(!fromNora){
+  const localHits=dirHits.length+matches.length+keys.length;
+  if(rawQ)mainNoraState=mainNora.query(rawQ,'vg',localHits);
+  else{mainNora.cancel();mainNoraState={query:'',loading:false,results:[],error:false}}
+ }
+ const noraHits=mainNoraState.query===rawQ?mainNoraState.results:[];
+ const noraLoading=mainNoraState.query===rawQ&&mainNoraState.loading;
+ if(noraLoading)text+='<p role="status" class="noraStatus">Buscando en el callejero oficial NORA…</p>';
+ else if(noraHits.length)text+='<h3 class="noraHead">Callejero oficial (NORA)</h3>'+noraHits.map((p,i)=>'<button type="button" class="item" data-nora-main="'+i+'"><span>'+icon('pin',18)+'</span><span>'+esc(p.name)+'<small>'+esc(p.sub)+'</small></span>'+icon('right',15)+'</button>').join('');
+ $('results').innerHTML=text||'<p role="status">No se han encontrado paradas, líneas ni portales.</p>';
  refreshClips()
 }
 const report=liveStatus(()=>{
  display.restore();poll();tell('Actualizando posiciones…');dirty()
 });
+function renderFavorites(force=false){
+ const box=$('favStops');if(!box||!net)return;
+ const list=loadFavorites('vg').filter(f=>net.stops[f.id]);
+ box.hidden=!list.length;
+ if(!list.length){lastFavUI='';box.replaceChildren();return}
+ const alertStops=new Set((idx?.alerts||[]).flatMap(a=>a.stops));
+ const alertLines=new Set((idx?.alerts||[]).flatMap(a=>a.lines));
+ const html='<h3>'+icon('star',14)+' Paradas favoritas</h3><div class="favChips">'+list.map(f=>{
+  const s=net.stops[f.id],next=board(trips,s.id,now)[0];
+  const hasAlert=alertStops.has(s.id)||s.lines.some(k=>alertLines.has(k));
+  const eta=next?arrivals(next.eta):'';
+  return '<button type="button" class="favChip'+(hasAlert?' hasAlert':'')+'" data-sid="'+esc(s.id)+'" title="'+esc(s.name+(hasAlert?' · Aviso activo':''))+'"><span>'+esc(s.name)+'</span>'+(eta?'<small>'+esc(eta)+'</small>':'')+'</button>'
+ }).join('')+'</div>';
+ if(force||lastFavUI!==html){box.innerHTML=lastFavUI=html}
+}
+function syncLineAlerts(){
+ const alertLines=new Set((idx?.alerts||[]).flatMap(a=>a.lines));
+ for(const b of document.querySelectorAll('#layerBody .lineName[data-line]')){
+  const title=b.querySelector('b');if(!title)continue;
+  let badge=title.querySelector('.lineAlert');
+  const active=alertLines.has(b.dataset.line);
+  if(active&&!badge){
+   badge=document.createElement('em');badge.className='lineAlert';badge.textContent='Aviso';
+   badge.title='Aviso de servicio activo en esta línea';title.append(badge)
+  }else if(!active&&badge)badge.remove()
+ }
+}
 function refreshData(){
  const stamp=Date.now()/1000,real=local(stamp);
  idx=liveIndex(net,feeds,stamp);
  now=real.time;
  trips=real.day===day?restrict(applyUpdates(scheduled,idx,stamp),day):[];
  liveTrips=trips.filter(t=>t.g||(/^TG[12]$/.test(t.k)&&t.reported));
+ syncLineAlerts();renderFavorites();
  lastSecond=-1;dirty()
 }
 async function poll(){
@@ -310,7 +392,7 @@ function useDay(d){
  day=d;scheduled=schedule(net,day);map.setDay(scheduled);
  counts={};for(let t of scheduled)if(!t.shift)counts[t.k]=(counts[t.k]||0)+1;
  for(let s of document.querySelectorAll('[data-count]'))setCount(s);
- trips=restrict(applyUpdates(scheduled,null),day);liveTrips=[];lastSecond=-1;setText('calendar',formatDate(day));dirty()
+ trips=restrict(applyUpdates(scheduled,null),day);liveTrips=[];lastSecond=-1;setText('calendar',formatDate(day));renderFavorites(true);dirty()
 }
 function setCount(s){s.textContent=counts[s.dataset.count]?counts[s.dataset.count]+' viajes':'Sin servicio en esta fecha'}
 function arrivals(eta){
@@ -333,9 +415,11 @@ function renderPanel(force=false){
    ({head,body}=advisor.panel(pick));
  }else if(pick.service){
    const p=pick.service;
-   head='<div class="frow">'+icon(p.ico,18)+' Servicio cercano</div><h2>'+esc(p.name)+'</h2><small>'+esc(p.sub)+'</small>';
+   head='<div class="frow">'+icon(p.ico,18)+' '+(p.official?'Dato oficial · Salud':'Servicio cercano')+'</div><h2>'+esc(p.name)+'</h2><small>'+esc(p.sub)+'</small>';
    body=routeButtons()+'<button class="svcLaunch" data-services>'+icon('radar',18)+'Servicios cercanos</button>'+
-    '<p><a rel="noopener noreferrer" target="_blank" href="'+esc(p.url)+'">Ficha en OpenStreetMap ↗</a></p>';
+    (p.phone?'<p><a class="svcCall" href="tel:'+esc(p.phone)+'">'+icon('phone',16)+' Llamar · '+esc(formatPhone(p.phone))+'</a></p>':'')+
+    (p.kind==='dea'?'<p class="envNote">En emergencia llama al <a href="tel:112">112</a>. Registro Vasco de DEA (actualización mensual, Dpto. de Salud).</p>':'')+
+    '<p><a rel="noopener noreferrer" target="_blank" href="'+esc(p.url)+'">'+esc(p.urlLabel||'Ficha en OpenStreetMap')+' ↗</a></p>';
    const stops=Object.values(net.stops).map(t=>[t,Math.round(Math.hypot(p.x-t.x,p.z-t.z))]).filter(([,d])=>d<950).sort((a,b)=>a[1]-b[1]).slice(0,4);
    if(stops.length)body+='<h3>Paradas cercanas</h3>'+stops.map(([s,d])=>'<button class="nearby" data-sid="'+esc(s.id)+'"><span>'+esc(s.name)+'<small>'+esc(s.lines.map(lineLabel).join(' · '))+' · '+d+' m en línea recta</small></span>'+icon('right',16)+'</button>').join('');
  }else if(pick.spot){
@@ -346,15 +430,15 @@ function renderPanel(force=false){
    if(pick.place&&chosenPoint())body=routeButtons()+body;
  }else if(pick.sid){
    const s=net.stops[pick.sid];
-   const deps=board(trips,s.id,now);
+   const deps=board(trips,s.id,now),fav=isFavoriteStop('vg',s.id);
    head='<div class="frow">'+icon('pin',16)+' Parada '+esc(s.code)+'</div><h2>'+esc(s.name)+'</h2><small>'+esc(s.desc||s.lines.map(lineLabel).join(' · '))+'</small>';
-   body='<div class="stopActions"><button data-stop-view="near">'+icon('blocks',17)+'Ver andén</button><button data-stop-view="around">'+icon('focus',17)+'Entorno</button></div>'+routeButtons()+'<button class="svcLaunch" data-services aria-haspopup="dialog">'+icon('radar',18)+'Servicios cercanos</button>'+hubs.nearby(s)+relatedAlerts(s);
+   body='<div class="stopActions"><button data-stop-view="near">'+icon('blocks',17)+'Ver andén</button><button data-stop-view="around">'+icon('focus',17)+'Entorno</button><button type="button" data-fav-stop="'+esc(s.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'Quitar parada de favoritas':'Guardar parada en favoritas')+'">'+icon('star',17)+(fav?'Favorita':'Guardar')+'</button></div>'+routeButtons()+'<button class="svcLaunch" data-services aria-haspopup="dialog">'+icon('radar',18)+'Servicios cercanos</button>'+stopHealthHTML(s)+hubs.nearby(s)+relatedAlerts(s);
    for(const r of disruptions.filter(d=>d.day===day&&now<d.to)){
      const affected=Object.keys(r.lines).filter(k=>r.lines[k].includes(s.id));
      if(affected.length)body+='<p class="warn">'+esc(affected.map(lineLabel).join(' · '))+' sin servicio aquí de '+hm(r.from)+' a '+hm(r.to)+' por '+esc(r.title)+'. <a target="_blank" rel="noopener" href="'+esc(r.url)+'">Aviso de TUVISA ↗</a></p>';
    }
    body+='<h3>Próximos pasos</h3>'+(deps.slice(0,6).map(i=>tripRow(i.t,i.eta,i.delay,i.t.dest)).join('')||'<p>Sin más salidas en esta jornada.</p>');
-   body+=mob.nearby(s);
+   body+=mob.nearby(s)+stopEnvHTML(s);
    const nearby=Object.values(net.stops).map(t=>[t,Math.round(Math.hypot(s.x-t.x,s.z-t.z))]).filter(([t,d])=>s.id!==t.id&&d<325).sort((a,b)=>a[1]-b[1]).slice(0,5);
    if(nearby.length){
      body+='<h3>Paradas cercanas</h3>'+nearby.map(([a,d])=>'<button class="nearby" data-sid="'+esc(a.id)+'"><span>'+esc(a.name)+'<small>'+esc(a.lines.map(lineLabel).join(' · '))+' · '+d+' m en línea recta</small></span>'+icon('right',16)+'</button>').join('');
@@ -403,13 +487,22 @@ function renderPanel(force=false){
  }
  const inner=$('detail');const scroll=inner.scrollTop;
  if(force||lastDetails!==body){
-   const focused=inner.contains(document.activeElement)&&document.activeElement.closest('[data-center-vehicle],[data-follow]');
+   const activeEl=inner.contains(document.activeElement)?document.activeElement.closest('button'):null;
+   let focusSelector='';
+   if(activeEl){
+    for(const attr of ['data-follow','data-center-vehicle','data-trip','data-sid','data-line','data-place','data-stop-view','data-fav-stop','data-go','data-services','data-services-kind','data-assistant']){
+     if(activeEl.hasAttribute(attr)){
+      const val=activeEl.getAttribute(attr);
+      focusSelector=val?`[${attr}="${CSS.escape(val)}"]`:`[${attr}]`;break
+     }
+    }
+   }
    const old=inner.querySelector('.cameraView');
    const buffer=document.createElement('template');buffer.innerHTML=body;
    const view=buffer.content.querySelector('.cameraView');
    if(old&&view?.dataset.cameraId===old.dataset.cameraId)view.replaceWith(old);
    inner.replaceChildren(buffer.content);lastDetails=body;inner.scrollTop=scroll;
-   if(focused)inner.querySelector(focused.hasAttribute('data-follow')?'[data-follow]':'[data-center-vehicle]')?.focus({preventScroll:true});
+   if(focusSelector)inner.querySelector(focusSelector)?.focus({preventScroll:true});
    if(old||view)syncCameras()
  }
  refreshClips()
@@ -425,13 +518,14 @@ function info(){
  metric('Red completa',Object.keys(net.lines).length+' líneas · '+Object.keys(net.stops).length+' paradas')+
  metric('Calendario de referencia',day.slice(6)+'/'+day.slice(4,6)+'/'+day.slice(0,4))+
  metric('Motor de ciudad',cam.three?'Three.js · WebGL 2':'Proyección sin WebGL')+
- '<h3>Posiciones publicadas</h3><p>El mapa utiliza la última coordenada válida publicada por el operador. Los vehículos se mantienen donde se midieron hasta que llega otra lectura. Desaparecen al perder vigencia. Toca el estado de la red para actualizar.</p>'+
- '<p>Los horarios y retrasos ayudan a preparar el viaje. Una línea puede ofrecer previsiones de llegada y carecer de posiciones de vehículos. En ese caso podrás consultar las paradas y sus horarios.</p>'+
+ '<h3>Posiciones publicadas</h3><p>Solo se muestran vehículos con una lectura reciente del operador. Entre lecturas GPS, el vehículo avanza visualmente por su trazado según su velocidad real o calculada (hasta un máximo de 45 s), mientras el punto verde conserva la última coordenada medida. Las lecturas caducan a los 90 s. Toca el estado de la red para actualizar.</p>'+
+ '<p>En los tranvías TG1 y TG2, si falta el GPS pero existe una previsión de paso reciente de Euskotren para un viaje activo, se muestra un marcador ámbar «Est.» separado del GPS (caduca a los 180 s). En cualquier línea puedes consultar paradas y horarios aunque no haya posiciones.</p>'+
  '<h3>Movilidad</h3><p>El Ayuntamiento de Vitoria-Gasteiz proporciona <a href="https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0202" target="_blank" rel="noopener">cámaras</a> y <a href="https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0026" target="_blank" rel="noopener">aforos</a> (CC BY 4.0), además de la ocupación de los parkings. La disponibilidad de MugiBIKE procede de Fifteen (GBFS). Las paradas de taxi, los aparcabicis y las vías ciclistas se han extraído de OpenStreetMap. Su cobertura puede ser parcial.</p>'+
  '<h3>Asistente de movilidad</h3><p>Se compara cuánto tardarías en cada alternativa, cuánto caminarías y el margen para el transbordo. La previsión horaria de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> o de <a href="https://www.aemet.es/es/eltiempo/prediccion/municipios/horas/vitoria-gasteiz-id01059" target="_blank" rel="noopener">AEMET</a> se cruza con la hora de cada tramo. Si falta, la luz se calcula con el calendario solar de Vitoria.</p><p>Se consultan los cortes municipales, los sucesos de Trafikoa, los avisos de Moveuskadi, Kulturklik y una selección de eventos deportivos y festivos. Las banderas indican eventos y los triángulos, incidencias. Las horas de afluencia son aproximadas. El mapa conserva las geometrías habituales durante los desvíos y descarta las paradas con suspensión identificada.</p>'+
- '<h3>Cómo llegar</h3><p>El itinerario se calcula en este dispositivo con calles y portales de OpenStreetMap. Las caminatas se estiman a 4,75 km/h. En bici se aplican ritmos diferentes según la vía. Los tramos a pie se dibujan a puntos. Se buscan conexiones de hasta un transbordo, con 45 s para embarcar y 90 s para cambiar de línea, además de la caminata. No se comprueba la accesibilidad de vehículos, obras ni ascensores. <a href="/data/streets.json" target="_blank">Red peatonal y ciclista</a> y <a href="/data/places.json" target="_blank">callejero</a> bajo ODbL 1.0.</p><p><a href="/conexiones.html">Conexiones</a> reúne La Unión, Alavabus, Lurraldebus, el panel municipal y los horarios con ajustes disponibles de <a href="https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia" target="_blank" rel="noopener">Renfe</a>. Conexión con Foronda según Aena. Confirma los enlaces con el operador.</p>'+
- '<h3>La ciudad en 3D</h3><p>Elige una parada y toca «Acercar» para ver el andén. Las alturas y los edificios que faltan en OpenStreetMap combinan datos del Catastro de Álava y estimaciones. Algunas manzanas se han deducido de sus portales. Los monumentos respetan la planta real y su decoración es una interpretación. Las fachadas, las personas y el mobiliario son ilustrativos.</p><p>Toca el nombre de una calle o de un monumento para abrir su ficha. Las calles largas alternan el nombre en castellano y en euskera.</p><h3>Créditos</h3><p><a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Gobierno Vasco · Moveuskadi</a>, Euskotren y TUVISA. Visor independiente. Las previsiones pueden variar.</p>'+
- '<p>Relieve adaptado de Mapzen Terrain Tiles. EU-DEM, información de Copernicus financiada por la Unión Europea. GMTED2010 y SRTM del USGS. ETOPO1 de NOAA.</p><p>Cartografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> vía Geofabrik. <a href="/data/city.json" target="_blank">Base derivada ODbL 1.0</a>. Las alturas sin cota se han estimado. <a href="/lib/three-LICENSE.txt" target="_blank">Three.js</a>, <a href="/lib/fflate-LICENSE.txt" target="_blank">fflate</a> y <a href="/lib/manrope-LICENSE.txt" target="_blank">Manrope</a>.</p><button class="action" data-help="1">Ver controles</button>')
+ '<h3>Cómo llegar</h3><p>El itinerario se calcula en este dispositivo con calles y portales de OpenStreetMap y respaldo del callejero oficial NORA (geoEuskadi). Las caminatas se estiman a 4,75 km/h. En bici se aplican ritmos diferentes según la vía. Los tramos a pie se dibujan a puntos. Se buscan conexiones de hasta un transbordo, con 45 s para embarcar y 90 s para cambiar de línea, además de la caminata. No se comprueba la accesibilidad de vehículos, obras ni ascensores. <a href="/data/streets.json" target="_blank">Red peatonal y ciclista</a> y <a href="/data/places.json" target="_blank">callejero</a> bajo ODbL 1.0.</p><p><a href="/conexiones.html">Conexiones</a> reúne La Unión, Alavabus, Lurraldebus, el panel municipal y los horarios con ajustes disponibles de <a href="https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia" target="_blank" rel="noopener">Renfe</a>. Conexión con Foronda según Aena. Confirma los enlaces con el operador.</p>'+
+ '<h3>Salud y entorno</h3><p>El Registro Vasco de DEA (actualización mensual), el directorio oficial de farmacias, la calidad del aire horaria (con 2–3 h de desfase, no tiempo real) y los recuentos de polen en capitales proceden de <a href="https://opendata.euskadi.eus/" target="_blank" rel="noopener">Open Data Euskadi</a>. Los turnos de farmacia de guardia enlazan al Colegio de Farmacéuticos provincial.</p>'+
+ '<h3>La ciudad en 3D</h3><p>Elige una parada y toca «Ver andén» para acercarte. Las alturas y los edificios que faltan en OpenStreetMap combinan datos del Catastro de Álava y estimaciones. Algunas manzanas se han deducido de sus portales. Los monumentos respetan la planta real y su decoración es una interpretación. Las fachadas, las personas y el mobiliario son ilustrativos.</p><p>Toca el nombre de una calle o de un monumento para abrir su ficha. Las calles largas alternan el nombre en castellano y en euskera.</p><h3>Créditos</h3><p><a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Gobierno Vasco · Moveuskadi</a>, Euskotren y TUVISA. Visor independiente. Las previsiones pueden variar.</p>'+
+ '<p>Relieve adaptado de Mapzen Terrain Tiles. EU-DEM, información de Copernicus financiada por la Unión Europea. GMTED2010 y SRTM del USGS. ETOPO1 de NOAA.</p><p>Cartografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> vía Geofabrik. <a href="/data/city.json" target="_blank">Base derivada ODbL 1.0</a>. Las alturas sin cota se han estimado. <a href="/lib/three-LICENSE.txt" target="_blank">Three.js</a>, <a href="/lib/fflate-LICENSE.txt" target="_blank">fflate</a> y <a href="/lib/OFL.txt" target="_blank">Manrope y Nunito (OFL)</a>.</p><button class="action" data-help="1">Ver controles</button>')
 }
 function help(){
  showModal('Controles del mapa','<p>Selecciona un vehículo para seguirlo. Arrastra para girar e inclinar la cámara. Usa Mayús y arrastra, desliza dos dedos o pulsa las flechas para desplazar el encuadre. Recentrar devuelve el vehículo al centro. Para salir pulsa Dejar de seguir.</p><h3>Transporte</h3><p>Ocultar apaga un grupo completo. Mostrar lo enciende y Solo deja visible ese grupo.</p><h3>Ratón y pantalla táctil</h3>'+metric('Mover el mapa','Arrastrar')+metric('Acercar o alejar','Rueda o pellizco')+metric('Girar','Dos dedos o flechas de la brújula')+metric('Inclinar','Botón derecho o al seguir')+metric('Volver a la red completa',icon('focus',18))+'<h3>Teclado</h3>'+metric('Desplazarse','Flechas')+metric('Girar','Q / E')+metric('Acercar y alejar','+ / −')+metric('Inclinar','Z / X')+metric('Buscar','/')+metric('Centrar la red','Inicio')+metric('Salir','Esc'))
@@ -456,12 +550,13 @@ function bind(){
   }
   applyFilter(setGroup(groupLines,k=>filter.has(k),b.dataset.group||b.dataset.onlygroup,!!b.dataset.onlygroup),true)
  });
- $('query').oninput=$('query').onfocus=renderSearch;
+ $('query').oninput=$('query').onfocus=()=>renderSearch();
  $('query').onkeydown=e=>{if(e.key==='Enter')$('results').querySelector('button')?.click();if(e.key==='Escape'){e.preventDefault();$('query').value='';$('query').blur();renderSearch();e.stopPropagation()}};
  locationDot=positionPin($('map'));
  locateButton($('viewer'),showMyPosition);
  $('near').onclick=near;
  $('servicesOpen').onclick=()=>nearbyServices();
+ $('trafikoaOpen').onclick=()=>advisor?.open('road');
  $('mobileInfo').onclick=()=>{collapse(false);changeTab(false)};
  $('transportTab').onclick=()=>changeTab(false);$('mobTab').onclick=()=>changeTab(true);
  $('quickMob').onclick=()=>{collapse(false);changeTab(true)};
@@ -475,6 +570,24 @@ function bind(){
      const s=net.stops[pick.sid],near=b.dataset.stopView==='near';
      cam.move({x:s.x,z:s.z,dist:near?(compact()?49:34):500,tilt:near?63:36,yaw:near?-32:0,...offset()});dirty();return
    }
+   if(b.dataset.favStop){
+    const s=net.stops[b.dataset.favStop];
+    if(s){
+     const {saved,ok}=toggleFavoriteStop('vg',{id:s.id,name:s.name,x:s.x,z:s.z,lines:s.lines,sub:s.desc});
+     tell(!ok?'Este navegador no permite guardar favoritas.':saved?'Parada guardada en favoritas.':'Parada quitada de favoritas.');
+     renderFavorites(true);renderPanel(true)
+    }
+    return
+   }
+   if(b.dataset.noraMain!=null){
+    const p=mainNoraState.results[+b.dataset.noraMain];
+    if(p){
+     openPanel({service:{...p,official:true,url:'https://www.geo.euskadi.eus/',urlLabel:'Callejero oficial NORA (geoEuskadi)'}});
+     cam.move({x:p.x,z:p.z,dist:520,tilt:38,...offset()})
+    }
+    return
+   }
+   if(b.dataset.servicesKind)return nearbyServices(chosenPoint(),b.dataset.servicesKind);
    if('services' in b.dataset)return nearbyServices(chosenPoint());
    const {spot:spotId,go,linkStation,board:direction,moreBoard,connection}=b.dataset;
    if(spotId){$('dialog').close();spot(spotId);return}
@@ -528,6 +641,8 @@ function bind(){
 }
 function refreshSummary(){
  advisor?.tick();
+ const rc=advisor?.roadCount||0;
+ $('trafikoaCount').textContent=rc||'';$('trafikoaCount').hidden=!rc;
  $('hour').innerHTML=hm(now)+'<small>:'+pad(Math.floor(now%60))+'</small>';
  const n=fleet.length,gps=fleet.filter(v=>v.gps).length,est=fleet.filter(v=>v.forecast).length,show=display.vehicles;
  report(fleet,initial,!show);
@@ -535,6 +650,7 @@ function refreshSummary(){
  setText('numActive',!filter.size?'Sin líneas visibles':!show?'Solo líneas':est?gps+' GPS · '+est+' tranvías estimados':n===1?'1 vehículo localizado':n?n+' vehículos localizados':initial?'Buscando vehículos…':'Sin posiciones recientes');
  setText('sync',!show?'Activa «Con vehículos» para verlos':!navigator.onLine?'Sin conexión':day!==local().day?'Calendario pendiente de actualizar':!n?'Consulta los horarios en las paradas':'Última lectura · '+hms(local(Math.max(...fleet.map(v=>v.stamp))).time));
  $('alerts').classList.toggle('new',!!idx?.alerts?.length);
+ renderFavorites();
  refreshClips();
  if(pick)renderPanel()
 }

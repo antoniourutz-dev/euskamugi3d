@@ -7,6 +7,7 @@ import {icon,lineLabel,colors} from './icons.js';
 import {local,applyUpdates} from './realtime.js';
 import {schedule,dateStep,covered,clamp} from './network.js';
 import {landmarks,esc,pointLite} from './directory.js';
+import {createNoraLookup} from './nora.js';
 const $=id=>document.getElementById(id);
 const distance=x=>x<1000?Math.round(x)+' m':(x/1000).toFixed(1).replace('.',',')+' km';
 const minutes=x=>Math.ceil(x/60)+' min';
@@ -18,7 +19,11 @@ const compact=()=>innerWidth<=760||innerHeight<=510;
 const box=$('journey'),inputs={a:$('jA'),b:$('jB')};
 export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshClips}){
  let eventTime=null,open=false,mark=null,active='a',ends={},id=0,worker,options=[],selected=-1,filter='all',context={},job=false,ticket=null;
- let link=null,linkNote='',outside=[];
+ let link=null,linkNote='',outside=[],noraState={query:'',loading:false,results:[],error:false};
+ const noraLookup=createNoraLookup(next=>{
+  noraState=next;
+  if(open&&!$('suggest').hidden&&inputs[active]?.value.trim()===next.query)renderHints(active,true)
+ });
  const watcher=monitor((r,status)=>{
   linkNote=[r.platform?'Andén '+r.platform:'',r.delay!=null?'Previsión '+hm(eta(r)):'',status.startsWith('Andén')?'':status,r.notice].filter(Boolean).join(' · ');
  });
@@ -90,28 +95,43 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
  }
  function finish(){
    if(!open)return;
+   noraLookup.cancel();noraState={query:'',loading:false,results:[],error:false};
    open=false;mark=null;id++;job=false;watcher.reset(null);mob.itinerary=null;
    box.hidden=$('returnPlan').hidden=$('cancelMark').hidden=true;
    document.body.classList.remove('planning','hasTrip','marking');leave()
  }
- function hints(key,editing=true){
-  active=key;$('planScroll').scrollTop=0;
+ function renderHints(key,editing){
   const val=editing?inputs[key].value.trim():'',dir=get().dir;
-  let html='<div class="jPicks">'+(key==='a'?'<button data-here="1">'+icon('locate',16)+'Mi ubicación</button>':'')+'<button data-mark="'+key+'">'+icon('pin',16)+'Elegir en el mapa</button></div>';
-  if(!val&&!ends.a&&!ends.b&&saved().length)html+='<h3>Mis rutas · En este navegador</h3>'+saved().map((p,i)=>'<button data-saved="'+i+'" class="item locationRow">'+icon('star',18)+'<span>'+esc(p.a.name)+' <em>→</em> '+esc(p.b.name)+'</span>'+icon('right',14)+'</button>').join('');
+  let html='<div class="jPicks">'+(key==='a'?'<button type="button" data-here="1">'+icon('locate',16)+'Mi ubicación</button>':'')+'<button type="button" data-mark="'+key+'">'+icon('pin',16)+'Elegir en el mapa</button></div>';
+  if(!val&&!ends.a&&!ends.b&&saved().length)html+='<h3>Mis rutas · En este navegador</h3>'+saved().map((p,i)=>'<button type="button" data-saved="'+i+'" class="item locationRow">'+icon('star',18)+'<span>'+esc(p.a.name)+' <em>→</em> '+esc(p.b.name)+'</span>'+icon('right',14)+'</button>').join('');
   if(!val)html+='<h3>Elige '+(key==='a'?'el origen':'el destino')+'</h3>';
   const list=dir.search(val,14).filter(p=>p.id!==ends[key==='a'?'b':'a']?.id);
   html+=list.map(p=>dir.row(p,'data-pick')).join('');
   outside=localSuggestions(val);
-  if(!list.length&&!outside.length)html+='<p>Prueba otra calle o marca el punto en el mapa.</p>';
+  const noraList=editing&&noraState.query===val?noraState.results:[];
+  const noraLoading=editing&&noraState.query===val&&noraState.loading;
+  if(noraLoading)html+='<p role="status" class="noraStatus">Buscando en el callejero oficial NORA…</p>';
+  else if(noraList.length)html+='<h3 class="noraHead">Callejero oficial (NORA)</h3>'+noraList.map((p,i)=>dir.row({...p,id:String(i)},'data-nora')).join('');
+  if(!list.length&&!outside.length&&!noraList.length&&!noraLoading){
+   html+='<p role="status">'+(editing&&noraState.query===val&&noraState.error?'No se pudo consultar NORA ahora. ':'')+'Escribe una calle y portal (p. ej. Eduardo Dato 10) o marca el punto en el mapa.</p>'
+  }
   if(outside.length)html+='<h3>Entre ciudades</h3>'+outside.map((p,i)=>dir.row({...p,id:String(i),ico:'pin'},'data-outside')).join('');
-  if(!val||!list.length)html+='<div class="doorLink"><button data-territory="open">'+icon('swap',17)+'Entre ciudades</button><div>'+['Bilbao','Donostia'].map(n=>'<button data-quickcity="'+n+'">'+n+'</button>').join('')+'</div></div>';
+  if(!val||!list.length)html+='<div class="doorLink"><button type="button" data-territory="open">'+icon('swap',17)+'Entre ciudades</button><div>'+['Bilbao','Donostia'].map(n=>'<button type="button" data-quickcity="'+n+'">'+n+'</button>').join('')+'</div></div>';
   $('suggest').innerHTML=html;$('suggest').hidden=false;
   $('settings').hidden=editing||!ends.a||!ends.b;
   $('jResults').hidden=true;
   if(ticket&&!ends[key])$('suggest').insertAdjacentHTML('afterbegin','<div class="ticket">'+esc(ticket)+'</div>')
  }
+ function hints(key,editing=true){
+  active=key;$('planScroll').scrollTop=0;
+  const val=editing?inputs[key].value.trim():'',dir=get().dir;
+  const list=dir.search(val,14).filter(p=>p.id!==ends[key==='a'?'b':'a']?.id);
+  if(editing&&val)noraState=noraLookup.query(val,'vg',list.length);
+  else{noraLookup.cancel();noraState={query:'',loading:false,results:[],error:false}}
+  renderHints(key,editing)
+ }
  function put(k,p){
+   noraLookup.cancel();noraState={query:'',loading:false,results:[],error:false};
    if(ticket&&k===($('when').value==='arrive'?'b':'a')){
      ticket=null;$('when').value='now';
    }
@@ -308,8 +328,8 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
    if(view.length>1)html+='<div class="durations">'+view.map(i=>'<button data-option="'+i+'" aria-pressed="'+(i===selected)+'"><span>'+names[options[i].kind]+'</span><b>'+minutes(options[i].duration)+'</b></button>').join('')+'</div>';
    const dur=minutes(x.duration);
    html+='<div id="routeFocus"><div class="routeHero"><div><strong>'+dur+'</strong><span>'+hm(x.start)+' → '+hm(x.end)+(x.end>=86400?' (+1 día)':'')+'</span></div><button data-all-legs="1" aria-label="Encuadrar recorrido completo">'+icon('focus',18)+'</button></div>'+
-     '<div class="jModes">'+routeType(x)+(x.walking&&x.kind!=='walk'?'<small>'+distance(x.walking)+' a pie</small>':'')+'</div>';
-   if(x.stock)html+='<p class="inventory">'+x.stock[0]+' bicis en origen · '+x.stock[1]+' huecos al devolver<br>Datos de las '+hm(local(x.stamp).time)+' · Sin reserva</p>';
+     '<div class="jModes">'+routeType(x)+(x.walking&&x.kind!=='walk'?'<small>'+distance(x.walking)+' a\u00a0pie</small>':'')+'</div>';
+   if(x.stock)html+='<p class="inventory">'+x.stock[0]+(x.stock[0]===1?' bici':' bicis')+' en origen · '+x.stock[1]+(x.stock[1]===1?' hueco':' huecos')+' al devolver<br>Datos de las '+hm(local(x.stamp).time)+' · Sin reserva</p>';
    if(x.notices.length)html+=x.notices.map(n=>'<p class="warn">'+esc(n)+'</p>').join('');
    if(x.legs.some(l=>l.gap>38))html+='<p class="hint">Acceso aproximado hasta la vía más próxima.</p>';
    html+='<div class="legStack">'+x.legs.map((l,i)=>legInfo(l,i,x.legs[i-1])).join('')+'</div></div>';
@@ -317,7 +337,7 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
   if(view.length>1)html+='<h3>Otras opciones</h3>';
   for(const i of view)if(i!==selected){
    const r=options[i];
-   html+='<button data-option="'+i+'" class="alt"><i>'+icon(kindIcon(r.kind),19)+'</i><span><span class="jModes">'+routeType(r)+'</span><small>'+hm(r.start)+' – '+hm(r.end)+(r.walking?' · '+distance(r.walking)+' a pie':'')+'</small></span><b>'+minutes(r.duration)+'</b></button>'
+   html+='<button data-option="'+i+'" class="alt"><i>'+icon(kindIcon(r.kind),19)+'</i><span><span class="jModes">'+routeType(r)+'</span><small>'+hm(r.start)+' – '+hm(r.end)+(r.walking?' · '+distance(r.walking)+' a\u00a0pie':'')+'</small></span><b>'+minutes(r.duration)+'</b></button>'
   }
   if((filter==='all'||filter==='bike')&&!options.some(r=>r.kind==='share'))html+='<p class="hint">'+(context.stock?'MugiBIKE sin combinación útil de bicicletas y huecos próximos.':'MugiBIKE sin lecturas recientes.')+'</p>';
   html+='<p class="hint">Tiempos estimados · Recorridos urbanos de hasta un transbordo. La disponibilidad de bicicletas es la actual. Los accesos finales son aproximados.</p>';
@@ -329,6 +349,7 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
   if(x)fit(x.legs);refreshClips()
  }
  function edit(){
+  noraLookup.cancel();noraState={query:'',loading:false,results:[],error:false};
   $('jForm').hidden=false;$('jResults').hidden=true;box.classList.remove('hasResults');
   $('settings').hidden=false;$('suggest').hidden=true;$('planScroll').scrollTop=0;
   update();
@@ -337,7 +358,7 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
    input.onfocus=()=>{input.select();hints(k,false)};
    input.oninput=()=>{id++;job=false;ends[k]=null;hints(k,true)};
    input.onkeydown=e=>{
-     if(e.key==='Enter'){e.preventDefault();$('suggest').querySelector('[data-outside],[data-pick]')?.click()}
+     if(e.key==='Enter'){e.preventDefault();$('suggest').querySelector('[data-outside],[data-pick],[data-nora]')?.click()}
      if(e.key==='Escape'){e.stopPropagation();input.blur();edit()}
    }
  }
@@ -360,6 +381,7 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
     if(chosen)from[d.quickcity?'b':active]=chosen;
     transferToDoor(from.a,from.b,{when:$('when').value,day:$('onDay').value,at:$('atTime').value,flat:$('stepFree').checked,pref:$('pref').value});return
   }
+  if(d.nora!=null){const p=noraState.results[+d.nora];if(p)put(active,p);return}
   if(d.pick)put(active,get().dir.get(d.pick));
   if(d.here)locate();
   if(d.mark)selectMap(d.mark);

@@ -69,7 +69,7 @@ export function urbanShell({fold,localPlan,edit,map,select,openLayer,showFleet})
   $('urbanSelection').hidden=true;
   $('chart').setAttribute('aria-label',on?'Mapa de transporte de '+codes[c]:'Mapa del viaje');
   if(on){
-   document.title=codes[c]+' 3D · Transporte público';
+   document.title=codes[c]+' 3D · EuskaMugi 3D';
    $('right').prepend($('light29'),$('findMe'));
    $('zoomSlot').append($('in'),$('out'));$('viewSlot').append($('viewAll'),$('dim'));
    $('cityLabel').textContent=codes[c];

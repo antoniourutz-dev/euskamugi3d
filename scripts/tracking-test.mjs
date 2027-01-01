@@ -143,6 +143,58 @@ test('Pasarela cerrada y sin caché para cámaras, fecha de publicación de Renf
  }finally{globalThis.fetch=old}
 });
 
+test('El Service Worker sirve estáticos en Cache-First y mantiene Network-First en HTML',async()=>{
+ const events={},storage=new Map(),origin='https://local.test';
+ const cache={put:async(k,v)=>storage.set(k,v),match:async k=>storage.get(k)?.clone()};
+ const hits=[];
+ const ctx={URL,self:{location:{origin},addEventListener:(k,fn)=>events[k]=fn,clients:{claim(){}}},
+  caches:{open:async()=>cache,keys:async()=>[]},
+  fetch:async req=>{
+   const path=typeof req==='string'?req:new URL(req.url).pathname;
+   hits.push(path);
+   return new Response(file('public'+path),{headers:{'content-type':path.endsWith('.html')?'text/html':'application/octet-stream'}})
+  }};
+ vm.runInNewContext(swSource(),ctx);
+ for(const type of ['install','activate']){let done;events[type]({waitUntil:f=>done=f});await done}
+ hits.length=0;
+ const read=async url=>{let response;events.fetch({request:new Request(new URL(url,origin)),respondWith:p=>response=p});return response};
+ assert.ok((await read('/lib/leaflet.js')).ok);
+ assert.ok((await read('/data/city.json')).ok);
+ assert.equal(hits.length,0,'Los recursos estáticos precacheados no deben consultar la red');
+ assert.ok((await read('/data/model-bi.bin')).ok);
+ assert.equal(hits.length,1,'Un recurso bajo demanda se descarga la primera vez');
+ assert.ok((await read('/data/model-bi.bin')).ok);
+ assert.equal(hits.length,1,'Y las siguientes lecturas salen de caché sin red');
+ assert.ok((await read('/mapa.html')).ok);
+ assert.equal(hits.length,2,'Los documentos HTML siguen usando Network-First')
+});
+
+test('La API emite caché CDN diferenciada en feeds públicos y no-store en cámaras y errores',async()=>{
+ const old=globalThis.fetch;
+ try{
+  globalThis.fetch=async url=>{
+   if(url.includes('fail.test'))throw Error('down');
+   if(url.includes('VM.xml'))return new Response('<VehicleMonitoringDelivery></VehicleMonitoringDelivery>');
+   if(url.includes('gtfs_tuvisa'))return new Response(new Uint8Array([80,75,3,4]),{headers:{'content-type':'application/zip'}});
+   return Response.json({ok:true})
+  };
+  const req=(p,method='GET')=>edge.fetch(new Request('https://local.test/api/'+p,{method}));
+  assert.match((await req('rail/positions')).headers.get('cache-control'),/s-maxage=7.*stale-while-revalidate=15/);
+  assert.match((await req('alavabus/siri')).headers.get('cache-control'),/s-maxage=15.*stale-while-revalidate=20/);
+  assert.match((await req('tuvisa/gtfs')).headers.get('cache-control'),/s-maxage=1800.*stale-while-revalidate=3600/);
+  const badMethod=await req('rail/positions','POST');
+  assert.equal(badMethod.status,405);
+  assert.equal(badMethod.headers.get('cache-control'),'no-store');
+  const notFound=await req('desconocido/feed');
+  assert.equal(notFound.status,404);
+  assert.equal(notFound.headers.get('cache-control'),'no-store');
+  globalThis.fetch=async()=>{throw Error('offline')};
+  const down=await req('rail/positions');
+  assert.equal(down.status,503);
+  assert.equal(down.headers.get('cache-control'),'no-store')
+ }finally{globalThis.fetch=old}
+});
+
 
 test('El calendario guardado se recupera solo dentro de las fechas cubiertas y para el mismo operador',async()=>{
  const {rememberSchedule,lastSchedule}=await import('../public/region-worker.js');

@@ -143,13 +143,17 @@ export function cameraSystem(canvas,city,net,invalidate){
  const span=city.bounds?Math.max(east-west,south-north)+4900:size;
  const maxDist=city.bounds?235000:17500;
  const camera=new T.PerspectiveCamera(39,1,1,city.bounds?360000:36000),scene=new T.Scene();
- let glow,woods,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1;
+ let glow,woods,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1,contextLost=false;
+ const onLost=e=>{e.preventDefault();contextLost=true};
+ const onRestored=()=>{contextLost=false;illuminate();invalidate?.()};
  const mat=new T.Matrix4();
  const state={x:0,z:0,dist:4650,tilt:43,yaw:0,ox:0,oy:0,panX:0,panY:0};
  let target={...state};
  try{
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
   if(!gl)throw Error('WebGL no disponible');
+  canvas.addEventListener('webglcontextlost',onLost,false);
+  canvas.addEventListener('webglcontextrestored',onRestored,false);
   renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:false});
   scene.background=new T.Color('#102037');
   scene.fog=new T.FogExp2('#10223b',.000054);
@@ -299,7 +303,7 @@ export function cameraSystem(canvas,city,net,invalidate){
    paintLandmarks(ctx,city.models,project,state,w,h);
  }
  function render(fleet,colors,mapChange,following,filter,itinerary){
-  if(renderer){buildingFocus.update(state,following,fleet);woods?.watch(state,following);drawDetail(state);
+  if(renderer){if(contextLost)return;buildingFocus.update(state,following,fleet);woods?.watch(state,following);drawDetail(state);
    for(const item of scene.children)if(item.material?.map&&item.rotation.x===-PI/2)item.material.color.copy(tint);
    sun.target.position.set(state.x,0,state.z);
    sun.position.set(sunState.value.x,sunState.value.y,sunState.value.z).normalize().multiplyScalar(118).add(sun.target.position);
@@ -355,6 +359,8 @@ export function cameraSystem(canvas,city,net,invalidate){
  function dispose(){
   tiles?.dispose();
   window.removeEventListener('maplighting',illuminate);
+  canvas.removeEventListener('webglcontextlost',onLost,false);
+  canvas.removeEventListener('webglcontextrestored',onRestored,false);
   scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();for(const m of [o.material].flat())if(m){m.map?.dispose();m.dispose?.()}});
   sun.shadow?.dispose();buildingFocus?.mask.dispose();renderer?.dispose()
  }

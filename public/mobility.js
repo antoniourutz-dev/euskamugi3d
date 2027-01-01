@@ -34,6 +34,7 @@ const colorTraffic=n=>n==null?'#7488a1':n>=100?'#ff8a86':n>=30?'#ffce67':'#5bebc
 const baseTag=(k,title)=>'<div class="frow" style="color:color-mix(in srgb,'+kinds[k][1]+' 30%,#103849)">'+icon(k,17)+esc(kinds[k][0])+'</div><h2>'+esc(title)+'</h2>';
 const available=n=>Number.isInteger(n)&&n>=0;
 const labelNumber=n=>available(n)?String(n):'—';
+const plural=(n,one,many)=>labelNumber(n)+' '+(n===1?one:many);
 const rowNum=(v,s)=>'<div><b>'+labelNumber(v)+'</b><small>'+s+'</small></div>';
 const $=id=>document.getElementById(id);
 function legible(arr,p){
@@ -51,12 +52,12 @@ export function mobility(data,cam,dirty,onData){
  function stats(p){
   const c=current(p);
   switch(p.kind){
-   case 'bike':return !c?'Sin lectura reciente':!c.rent?'Alquiler inactivo':labelNumber(c.bikes)+' bicis · '+labelNumber(c.docks)+' huecos';
-   case 'parking':return !c?'Sin lectura reciente':labelNumber(c.free)+' plazas libres';
+   case 'bike':return !c?'Sin lectura reciente':!c.rent?'Alquiler inactivo':plural(c.bikes,'bici','bicis')+' · '+plural(c.docks,'hueco','huecos');
+   case 'parking':return !c?'Sin lectura reciente':plural(c.free,'plaza libre','plazas libres');
    case 'taxi':return p.street;
    case 'camera':return c?.down?'Sin conexión':'Cámara municipal';
-   case 'secure':return p.cap?p.cap+' plazas de diseño':p.street;
-   case 'traffic':return c?c.volume+' vehículos · '+clock(c.start)+'–'+clock(c.end):'Sin lectura reciente';
+   case 'secure':return p.cap?plural(p.cap,'plaza nominal','plazas nominales'):p.street;
+   case 'traffic':return c?plural(c.volume,'vehículo','vehículos')+' · '+clock(c.start)+'–'+clock(c.end):'Sin lectura reciente';
    default:return ''
   }
  }
@@ -71,8 +72,14 @@ export function mobility(data,cam,dirty,onData){
       parking:pts.length+' parkings con ocupación',cycling:'Carriles y vías señalizadas',secure:pts.length+' aparcabicis seguros',traffic:pts.length+' tramos · cada 15 min'
     })[k];
     const valid=pts.map(current).filter(Boolean);
-    if(k==='bike'&&valid.length===pts.length)desc=pts.length+' estaciones · '+valid.reduce((n,r)=>n+(r.rent?r.bikes:0),0)+' bicis';
-    if(k==='parking'&&valid.length===pts.length)desc=valid.reduce((n,r)=>n+r.free,0).toLocaleString('es-ES')+' plazas libres';
+    if(k==='bike'&&valid.length===pts.length){
+      const totalBikes=valid.reduce((n,r)=>n+(r.rent?r.bikes:0),0);
+      desc=pts.length+' estaciones · '+plural(totalBikes,'bici','bicis')
+    }
+    if(k==='parking'&&valid.length===pts.length){
+      const totalFree=valid.reduce((n,r)=>n+r.free,0);
+      desc=totalFree.toLocaleString('es-ES')+(totalFree===1?' plaza libre':' plazas libres')
+    }
     note.textContent=desc
    }
    $('mobNum').hidden=!on.size;$('mobNum').textContent=on.size;
@@ -166,7 +173,7 @@ export function mobility(data,cam,dirty,onData){
       else{
        if(k==='traffic')body+='<small>Volumen medido en 15 minutos. Turquesa indica menos de 30 vehículos, amarillo de 30 a 99 y coral 100 o más. El gris indica que falta una lectura reciente.</small>';
        if(k==='taxi')body+='<small>Ubicaciones de OpenStreetMap. La disponibilidad de taxis no se publica aquí.</small>';
-       if(k==='bike'||k==='parking')body+='<small>Disponibilidad actual, independiente de la hora simulada.</small>';
+       if(k==='bike'||k==='parking')body+='<small>Disponibilidad actual publicada por la fuente.</small>';
        body+='<h3>'+(here?'Desde tu posición':'Desde el centro del mapa')+'</h3><small>Distancias en línea recta</small>'+rows(all[k],base)
       }
      }
@@ -180,7 +187,7 @@ export function mobility(data,cam,dirty,onData){
      body+=c?'<small>Lectura real de las '+time(c.stamp)+'</small>':'<p>Sin lectura reciente. Consulta MugiBIKE antes de ir.</p>';
      if(c&&(!c.rent||!c.back))body+='<p class="warn">'+(!c.rent?'Alquiler desactivado. ':'')+(!c.back?'Devolución desactivada.':'')+'</p>';
      if(c&&c.bikes+c.docks>p.capacity)body+='<p class="warn">La suma de bicis y huecos supera la capacidad nominal. Confirma la cifra en la aplicación.</p>';
-     body+=metric('Carga eléctrica',p.charge?'Sí':'No')+metric('Capacidad nominal',p.capacity+' plazas');
+     body+=metric('Carga eléctrica',p.charge?'Sí':'No')+metric('Capacidad nominal',plural(p.capacity,'plaza','plazas'));
      if(c&&(!c.bikes||!c.docks||!c.rent||!c.back)){
        const needBike=!c.bikes||!c.rent;
        const options=all.bike.filter(a=>a!==p&&(needBike?(current(a)?.rent&&current(a)?.bikes>0):(current(a)?.back&&current(a)?.docks>0)));
@@ -194,9 +201,9 @@ export function mobility(data,cam,dirty,onData){
    }else if(k==='parking'){
      body+='<div class="availability">'+rowNum(c?.free,'Plazas libres')+rowNum(c?.total,'Plazas de rotación')+'</div><small>'+(c?'Consulta a las '+time(c.stamp)+'. La ocupación municipal es orientativa.':'Sin lectura reciente.')+'</small>'
    }else if(k==='secure'){
-     body+='<p>'+esc(p.street)+'</p>'+metric('Capacidad indicada',p.cap?esc(p.cap)+' plazas':'Sin dato')+'<small>Sin información de ocupación.</small>'
+     body+='<p>'+esc(p.street)+'</p>'+metric('Capacidad indicada',p.cap?plural(p.cap,'plaza','plazas'):'Sin dato')+'<small>Sin información de ocupación.</small>'
    }else if(k==='traffic'){
-     body+=c?metric('Medición',clock(c.start)+' – '+clock(c.end))+metric('Volumen',c.volume+' vehículos')+metric('Ocupación del sensor',Number(c.occupancy).toFixed(1)+' %'):'<p>Sin mediciones recientes en este tramo.</p>'
+     body+=c?metric('Medición',clock(c.start)+' – '+clock(c.end))+metric('Volumen',plural(c.volume,'vehículo','vehículos'))+metric('Ocupación del sensor',Number(c.occupancy).toFixed(1)+' %'):'<p>Sin mediciones recientes en este tramo.</p>'
    }
    if(k!=='traffic'){
     const dest=(42.85-p.z/111100).toFixed(6)+','+(-2.675+p.x/81740).toFixed(6);

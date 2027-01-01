@@ -1,3 +1,5 @@
 dist/
 node_modules/
 *.b64
+public/data/entry-*.json
+

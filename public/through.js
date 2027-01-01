@@ -272,7 +272,7 @@ export function evaluateLink(o,lines,clock){
   const missed=by<clock&&clock<r.at[2*j];
   const risk=gap<l.buffer,broken=gap<0;
   if(risk&&clock<=by+60)issues.push({index,text:(broken?'Enlace perdido':'Margen insuficiente')+' · '+l.k});
-  events.push({index,gap,dep:r.at[2*i+1],end:r.at[2*j],by,risk,broken,missed,transfer:!!previousRide,delay:r.deltas?.[2*i+1],endDelay:r.deltas?.[2*j],stamp:r.stamp,notice:[r.notice,r.stationNotice].filter(Boolean).join(' · '),
+  events.push({index,gap,dep:r.at[2*i+1],end:r.at[2*j],by,risk,broken,missed,transfer:!!previousRide,delay:r.deltas?.[2*i+1],endDelay:r.deltas?.[2*j],mirror:!!r.scheduleMirror,stamp:r.stamp,notice:[r.notice,r.stationNotice].filter(Boolean).join(' · '),
    platform:r.platform&&(r.platform.dep?i:j)===r.platform.i?r.platform:null,vehicle:publishedPosition(r,clock)});
   previousRide=l;cursor=r.at[2*j]
  }

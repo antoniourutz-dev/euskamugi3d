@@ -60,8 +60,8 @@ export function chart({select,pick,chooseCity}){
   const {x:w,y:h}=map.getSize(),compact=w<550;
   const overview=points.length===3&&points.every(p=>p.name);
   const left=!(document.getElementById("cityHud").hidden||compact)?document.getElementById("side").offsetWidth:0;
-  const m=h<155?48:h<240&&compact?72:69;
-  map.fitBounds(points.map(ll),{maxZoom:zoom,paddingTopLeft:[overview?60:34+left,m],paddingBottomRight:[overview?62:46,h>240?39:28],animate:false})
+  const m=h<155?48:h<240&&compact?72:88;
+  map.fitBounds(points.map(ll),{maxZoom:zoom,paddingTopLeft:[overview?60:34+left,m],paddingBottomRight:[overview?136:76,h>240?44:28],animate:false})
  }
  function clear(){
   motion.reset();cancelAnimationFrame(motionFrame);motionFrame=0;motionRows=[];tracker.reset();route.clearLayers();markers.clearLayers();floats.clearLayers();moving.clear();map.closePopup();all=null;view=null

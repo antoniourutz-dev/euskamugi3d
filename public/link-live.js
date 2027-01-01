@@ -9,21 +9,35 @@ const clock=(stamp,day)=>{
 export function railData(raw){
  const stamp=Number(raw?.header?.timestamp),items=new Map();
  for(const entity of raw?.entity||[]){
-   const u=entity.tripUpdate;
-   if(entity.isDeleted||!u?.trip?.tripId)continue;
-   items.set(u.trip.tripId,{date:u.trip.startDate,stamp:Number(u.timestamp)||stamp,
+   const u=entity.tripUpdate,id=String(u?.trip?.tripId||'').trim();
+   if(entity.isDeleted||!id)continue;
+   items.set(id,{date:u.trip.startDate,stamp:Number(u.timestamp)||stamp,
     cancelled:['CANCELED','CANCELLED','DELETED',3,7].includes(u.trip.scheduleRelationship),delay:u.delay,
     changes:(u.stopTimeUpdate||[]).map(s=>({id:s.stopId,seq:s.stopSequence,a:s.arrival,b:s.departure,skip:['SKIPPED',1].includes(s.scheduleRelationship),none:['NO_DATA',2].includes(s.scheduleRelationship)}))})
  }
  return {stamp,items}
 }
 export function busData(raw){
- const stamp=raw?.header?.stamp,items=new Map();
+ const sec=t=>t>=1e12&&t<1e13?t/1000:t;
+ const stamp=sec(raw?.header?.stamp),items=new Map();
  for(const e of raw?.items||[]){
-   const u=e.update;
-   if(e.deleted||!u?.trip?.id)continue;
-   items.set(u.trip.id,{route:u.trip.route,date:u.trip.date,stamp:u.stamp||stamp,cancelled:[3,7].includes(u.trip.rel),delay:u.delay,
+   const u=e.update,id=String(u?.trip?.id||'').trim();
+   if(e.deleted||!id)continue;
+   items.set(id,{route:u.trip.route?.trim(),date:u.trip.date,stamp:sec(u.stamp)||stamp,cancelled:[3,7].includes(u.trip.rel),delay:u.delay,
     changes:(u.stops||[]).map(s=>({id:s.stop,seq:s.seq,a:s.a,b:s.b,skip:s.rel===1,none:s.rel===2}))})
+ }
+ return {stamp,items}
+}
+export function mergeBusData(...feeds){
+ let stamp=0;
+ const items=new Map();
+ for(const f of feeds){
+  if(!f?.stamp)continue;
+  if(f.stamp>stamp)stamp=f.stamp;
+  for(const [id,u] of f.items||[]){
+   const prev=items.get(id);
+   if(!prev||u.stamp>prev.stamp)items.set(id,u)
+  }
  }
  return {stamp,items}
 }
@@ -84,6 +98,7 @@ export async function fetchFeed(path,binary=false){
 }
 export async function operatorLive(op){
  if(op==='rail')return {changes:railData(await fetchFeed('rail/live'))};
+ if(op==='la_union')return {alerts:await fetchFeed('la_union/alerts',true).catch(()=>null)};
  if(!['alavabus','pesa'].includes(op))return {};
  const [u,a]=await Promise.allSettled([fetchFeed(op+'/trip_updates',true),fetchFeed(op+'/alerts',true)]);
  return {changes:busData(u.value),alerts:a.value}

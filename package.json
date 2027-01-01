@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "node scripts/preview.mjs",
     "build": "node scripts/vercel.mjs",
-    "test": "node --test scripts/live-test.mjs scripts/bizi-test.mjs scripts/test.mjs scripts/plan-test.mjs scripts/assist-test.mjs scripts/cab-test.mjs scripts/connections-test.mjs scripts/tracking-test.mjs scripts/travel-test.mjs scripts/metro-test.mjs scripts/mobility-test.mjs scripts/cercanias-test.mjs scripts/view-test.mjs scripts/entry-test.mjs scripts/zones-test.mjs scripts/urban-test.mjs scripts/street-test.mjs",
+    "build:worker": "node scripts/build.mjs",
+    "refresh:gtfs": "node scripts/refresh-gtfs.mjs",
+    "test": "node --test scripts/live-test.mjs scripts/bizi-test.mjs scripts/test.mjs scripts/plan-test.mjs scripts/assist-test.mjs scripts/cab-test.mjs scripts/connections-test.mjs scripts/tracking-test.mjs scripts/travel-test.mjs scripts/metro-test.mjs scripts/mobility-test.mjs scripts/cercanias-test.mjs scripts/view-test.mjs scripts/entry-test.mjs scripts/zones-test.mjs scripts/urban-test.mjs scripts/street-test.mjs scripts/phase3-test.mjs scripts/phase3b-test.mjs",
     "pretest": "node scripts/entry.mjs"
   },
   "engines": {

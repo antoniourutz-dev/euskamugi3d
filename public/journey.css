@@ -39,8 +39,6 @@
 #quickPlan{display:none}
 body.planning :is(#layers,#expand,#mobileInfo,#quickMob,#quickPlan,#navigation,#legend,#playback,#reason){display:none!important}
 body.marking #map{cursor:crosshair!important}
-body.planning #modes{pointer-events:none}
-body.planning #modes .segmented{display:none}
 .lineOptions{display:flex;align-items:center;justify-content:space-between;margin-top:9px;gap:6px;font-size:.79rem}
 .lineOptions select,.lineOptions input[type=time]{padding:4px 7px;max-width:48%}
 .lineOptions select#when{flex:auto}

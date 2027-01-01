@@ -8,7 +8,7 @@ export const municipal={
  muittu_manttangorri_lasarte:['ss','Lasarte-Oria · Hiribusa','LA'],xorrola_oiartzun:['ss','Oiartzun · Xorrola','XO']
 };
 export const townOps=c=>Object.keys(municipal).filter(o=>municipal[o][0]===c);
-export const hasRT=new Set(['kbus','erandio_busa','lejoan_busa','etxebarribus','ekialdebus','hernaniko_hiribusa']);
+export const hasRT=new Set(['bizkaibus','kbus','erandio_busa','lejoan_busa','etxebarribus','ekialdebus','hernaniko_hiribusa']);
 export const areaBoxes={bi:[-3.076,43.205,-2.842,43.432],ss:[-2.056,43.234,-1.760,43.394]};
 export const cityNames={bi:[
  ['Bilbao',43.2634,-2.9364],['Barakaldo',43.2971,-2.9884],['Getxo',43.3501,-3.0083,'Algorta'],['Las Arenas',43.3268,-3.0127,'Areeta Getxo'],

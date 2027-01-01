@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 
 // Same asset manifest for the local preview and the deployed worker.
 // Arrasate uses the street graph and timetable on demand, without a 3D model.
-const omitted=new Set(['data/model-ar.json','data/cab22.json','cab.js','cab.css','avenue.js','pavement.js','paving-worker.js','catedral.js']);
+const omitted=new Set(['data/model-ar.json','data/cab22.json','cab.js','cab.css','avenue.js','pavement.js','paving-worker.js','catedral.js','dashboard.js','tone.js','brand.svg','lib/nunito-400Regular.woff']);
 export const inApp=f=>!omitted.has(f.replaceAll('\\','/'));
 export function swSource(){
  const files=fs.readdirSync('public',{recursive:true}).map(f=>f.replaceAll('\\','/'))

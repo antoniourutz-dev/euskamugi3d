@@ -51,10 +51,11 @@ body.urbanMode{padding:0}
 #urbanList .lineManage button{padding:9px 5px;font-size:.81rem;color:var(--mint)}
 #urbanCount{font-size:.81rem;color:#4a6977;line-height:1.5}
 .urbanMode #urbanSelection{
- z-index:4;position:absolute;top:calc(var(--edge) + 77px);right:calc(var(--edge) + 79px);
- width:min(340px,calc(100vw - var(--panel) - 145px));max-height:calc(100% - 205px);overflow:auto;
+ z-index:4;position:absolute;top:calc(var(--edge) + 77px);right:calc(var(--edge) + 144px);
+ width:min(340px,calc(100vw - var(--panel) - var(--edge) * 2 - 168px));max-height:calc(100% - 205px);overflow:auto;
  margin:0;padding:18px;border-radius:18px;background:var(--plate);border:1px solid var(--border);scrollbar-width:thin
 }
+@media(min-width:761px) and (min-height:511px){.urbanMode #chart:has(#land:not([hidden])) #urbanSelection{right:calc(var(--edge) + 79px);width:min(340px,calc(100vw - var(--panel) - 145px))}}
 #urbanSelection>[data-clear]{margin-bottom:0}
 #cityHud #sky28{
  top:var(--edge);right:calc(var(--edge) + 394px);height:54px;padding:0 15px;gap:8px;
