@@ -225,7 +225,13 @@ export function dedupeWeatherAlerts(list,city=null,now=Date.now()/1000){
   if(city&&!a.cities?.includes(city))continue;
   const key=[a.level,a.event.toLowerCase(),Math.round(a.onset/600),Math.round(a.expires/600)].join('|');
   const prev=byKey.get(key);
-  if(!prev||a.source==='Euskalmet')byKey.set(key,a)
+  if(!prev)byKey.set(key,{...a,cities:[...(a.cities||[])]});
+  else{
+   const mergedCities=[...new Set([...(prev.cities||[]),...(a.cities||[])])];
+   const prefer=a.source==='Euskalmet'&&prev.source!=='Euskalmet'?a:prev;
+   const areas=[...new Set([prev.area,a.area].flatMap(s=>String(s||'').split(/,\s*/)).filter(Boolean))].join(', ');
+   byKey.set(key,{...prefer,cities:mergedCities,area:areas.slice(0,140)})
+  }
  }
  return [...byKey.values()].sort((a,b)=>(LEVEL_RANK[b.level]-LEVEL_RANK[a.level])||a.onset-b.onset)
 }

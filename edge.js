@@ -214,7 +214,10 @@ async function euskalmetAlerts(){
    if(r.status===401||r.status===403)throw Object.assign(Error('Euskalmet auth '+r.status),{auth:true});
    if(r.status===404)return {ok:false,notFound:true,items:[]};
    if(!r.ok)throw Error('Euskalmet HTTP '+r.status);
-   const json=await r.json();
+   const bytes=new Uint8Array(await r.arrayBuffer());
+   let rawText;
+   try{rawText=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{rawText=new TextDecoder('iso-8859-1').decode(bytes)}
+   const json=JSON.parse(rawText);
    const items=Array.isArray(json)?json:json?[json]:[];
    return {ok:true,notFound:false,items:items.map(it=>it&&!it.zoneId?{...it,zoneId:zone}:it)}
   }));

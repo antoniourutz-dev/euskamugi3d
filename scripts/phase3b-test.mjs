@@ -361,7 +361,13 @@ test('Euskalmet usa aud=met01.apikey, endpoints oficiales por zona y parsea aler
    if(s.includes('api.euskadi.eus/euskalmet/alerts/zones/')){
     seenAuth=opts?.headers?.Authorization||'';
     seenUrl=s;
-    if(s.includes('/BIZKAIA_COAST/')&&s.endsWith('/for/'+futureDay))return Response.json(sample[0]);
+    if(s.includes('/BIZKAIA_COAST/')&&s.endsWith('/for/'+futureDay)){
+     const latin1=Buffer.from(JSON.stringify({...sample[0],items:{...sample[0].items,descriptionByLang:{SPANISH:'Aviso amarillo por viento en zonas de montaña desde las 12 hasta las 20 hora local.'}}}),'latin1');
+     return new Response(latin1,{status:200,headers:{'content-type':'application/json'}})
+    }
+    if(s.includes('/TRANSITION/')&&s.endsWith('/for/'+futureDay)){
+     return Response.json({...sample[0],oid:sample[0].oid.replace('BIZKAIA_COAST','TRANSITION'),zoneId:'TRANSITION'})
+    }
     return new Response(null,{status:404})
    }
    return new Response(null,{status:500})
@@ -372,6 +378,8 @@ test('Euskalmet usa aud=met01.apikey, endpoints oficiales por zona y parsea aler
   assert.equal(body.source,'Euskalmet');
   assert.equal(body.alerts.length,1);
   assert.equal(body.alerts[0].event,'Viento en zonas expuestas');
+  assert.match(body.alerts[0].description,/montaña/);
+  assert.deepEqual([...body.alerts[0].cities].sort(),['bi','vg']);
   assert.match(seenUrl,/\/euskalmet\/alerts\/zones\/[A-Z_]+\/forecast\/at\/\d{4}\/\d{2}\/\d{2}\/for\/\d{8}$/);
   assert.ok(seenAuth.startsWith('Bearer '));
   const [h,p,sig]=seenAuth.slice(7).split('.');
