@@ -4,6 +4,7 @@ import {restrict} from './context.js';
 import {town,shortStop,opName,makePath,cutPath,transport} from './territory.js';
 import {regionRows} from './regional.js';
 import {routeGeometry,matchFix,clockAt} from './tracking.js';
+import {fixTtl} from './live-status.js';
 
 const cache=new WeakMap();
 export const fresh=(t,now,ttl=180)=>Number.isFinite(t)&&now-t<=ttl&&t<=now+20;
@@ -96,7 +97,7 @@ export function linePoint(r,t){
 function validFix(r,fix,wall){
  if(!fix||wall<r.times[0]-900||wall>r.times.at(-1)+3600)return;
  const expected=linePoint(r,wall).d;
- const leeway=r.op.startsWith('renfe_')?Infinity:r.op==='rail'?62000:r.inter?12000:2000;
+ const leeway=r.op.startsWith('renfe_')?Infinity:r.op==='rail'?62000:r.inter?12000:['bizkaibus','ekialdebus'].includes(r.op)?8000:2500;
  const near=nearest(r.path,fix.x,fix.z,Math.max(0,expected-leeway),expected+leeway);
  if(near.off<(r.op==='rail'?1200:r.inter?620:270))return {...fix,d:near.d}
 }
@@ -207,7 +208,7 @@ export function ride(r,i,j,regional=false,buffer=0){
   board:r.stops[i],alight:r.stops[j],via,points:cutPath(r.path,a,b)}
 }
 export function position(r,t,now=r.fix?.stamp){
- const fix=r.fix&&fresh(r.fix.stamp,now,r.fix.source==='SIRI'?180:100)?r.fix:null;
+ const fix=r.fix&&fresh(r.fix.stamp,now,fixTtl(r.fix.source))?r.fix:null;
  const waiting=t<r.at[0]-10;
  if(waiting&&!(r.op.startsWith('renfe_')&&fix&&fix.d<180&&t>=r.at[0]-900)||t>r.at.at(-1)+30)return;
  const {d,i}=linePoint(r,t),p=fix||along(r.path,d);
@@ -220,7 +221,7 @@ export function position(r,t,now=r.fix?.stamp){
 // Keep schedule projection available to the route math, but never publish it as a vehicle.
 export function publishedPosition(r,t,now=Date.now()/1000){
  const f=r.fix;
- if(!f||![f.x,f.z,f.d].every(Number.isFinite)||!fresh(f.stamp,now,f.source==='SIRI'?180:100))return;
+ if(!f||![f.x,f.z,f.d].every(Number.isFinite)||!fresh(f.stamp,now,fixTtl(f.source)))return;
  const v=position(r,t,now);
  return v?.gps?v:undefined
 }

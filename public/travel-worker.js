@@ -35,17 +35,19 @@ function cercanias(today){
  return national.job
 }
 const extended=new WeakSet();
-async function program(op,day,useCalendar=false,wide=false){
- let d=programs.get(op);
+async function program(op,day,useCalendar=false,wide=false,forceRefresh=false){
+ let d=forceRefresh?null:programs.get(op);
  if(supports(d,op,day)&&(!wide||extended.has(d)))return d;
  const url=base+(op==='vg'?'network':(regional(op)?'regional-':wide?'zone-':'area-')+op)+'.json';
  let stored;
- try{stored=await (await (await caches.open('gasteiz3d-journey-v2')).match(url))?.json()}catch{}
- d=supports(stored,op,day)?stored:await json(url);
+ if(!forceRefresh){
+  try{stored=await (await (await caches.open('gasteiz3d-journey-v2')).match(url))?.json()}catch{}
+  d=supports(stored,op,day)?stored:await json(url);
+ }
  const today=local().day;
  // A route search can use the full published calendar immediately. Only
  // expired/missing operators need to rebuild a GTFS feed before routing.
- if(!supports(d,op,day)||(!useCalendar&&(d.day||d.start)<(op==='vg'?dateStep(today,-1):today)&&navigator.onLine!==false)){
+ if(forceRefresh||!supports(d,op,day)||(!useCalendar&&(d.day||d.start)<(op==='vg'?dateStep(today,-1):today)&&navigator.onLine!==false)){
   try{
    let next;
    if(op==='vg'){
@@ -153,7 +155,7 @@ export function operatorSet(q){
 }
 // Bound the wait before the first result. Completed requests are picked
 // up during the early second check without re-fetching those feeds.
-const kindWait=q=>q.kind==='board'?1100:q.kind==='town'?750:q.kind==='plan'?(q.a.c===q.b.c?1600:3200):6500;
+const kindWait=q=>q.kind==='board'?1100:q.kind==='town'?1800:q.kind==='plan'?(q.a.c===q.b.c?1600:3200):6500;
 // Match only unambiguous municipal entries for the central coach station.
 export function platforms(rows,day,dep,board,now){
  if(!fresh(board?.stamp,now,80))return;
@@ -207,10 +209,10 @@ async function townProgram(op,q){
 }
 // Even on an expired calendar, deliver the routes first. Never simulate out-of-date times.
 function renew(q,status){
- for(const {op,expired} of status){
-  if(!expired||!q.entry||Date.now()<(renewing.get(op)||0))continue;
+ for(const {op,expired,staleIds} of status){
+  if((!expired&&!staleIds)||!q.entry||Date.now()<(renewing.get(op)||0))continue;
   renewing.set(op,Date.now()+120000);
-  program(op,q.day).then(()=>{
+  program(op,q.day,false,false,!!staleIds).then(()=>{
    if(lastId===q.id)self.postMessage({kind:'reload',id:q.id})
   }).catch(()=>{})
  }
@@ -267,12 +269,13 @@ async function load(q,withStreet){
    ['bizkaibus','metro_bilbao'].includes(op)?mergeBusData(busData(raw[op+'/trip_updates']),busData(raw[op+'/ctb/trip_updates'])):busData(raw[op+'/trip_updates']);
   const feed=current?{changes,alerts:raw[op+'/alerts']}:null;
   if(current&&q.kind==='town'&&raw[op+'/alerts'])alerts.push(...extractAlerts(op,raw[op+'/alerts'],ps||patterns(data),now));
-  let updates=0,n=0,mirror=false;
+  let updates=0,n=0,matchedFixes=0,mirror=false;
   for(const shift of shifts){
    const trips=op==='vg'?vitoriaRuns(data,day,shift,current?raw:{},now):regional(op)?
     regionalRuns(data,atlas,day,shift,feed,current?loc:{},now):areaRuns(data,day,shift,feed,current?loc:{},now,q.activeKeys,byOp?.get(op));
    for(const r of trips){
     if(shift===0){n++;if(op==='vg'&&q.kind==='town')catalog.push(r)}
+    if(r.fix)matchedFixes++;
     if(r.deltas?.some(d=>d!=null))updates++;
     if(r.scheduleMirror)mirror=true;
     if(q.kind==='town'&&(r.at.at(-1)<clock-60||r.at[0]>clock+10800))continue;
@@ -280,7 +283,8 @@ async function load(q,withStreet){
     rows.push(r)
    }
   }
-  status.push({op,name,updated:data.day||data.start,updates,n,mirror,sources:current?loc[op]?.sources:null})
+  const staleIds=current&&!boardOnly&&(loc[op]?.size||0)>0&&matchedFixes===0&&(data.day||data.start||'')<today;
+  status.push({op,name,updated:data.day||data.start,updates,n,mirror,staleIds,sources:current?loc[op]?.sources:null})
  }
  if(paths.includes(boardPath))platforms(rows,day,departures,raw[boardPath],now);
  return {rows,clock,status,catalog,missing,alerts}

@@ -1,6 +1,6 @@
 import './lib/leaflet.js';
 import {leafletFollow} from './follow-view.js';
-import {locateButton,positionZoom,positionLayer,locationPreview,imprecise} from './map-position.js';
+import {locateButton,positionZoom,positionLayer,locationPreview,imprecise,mapImprecise} from './map-position.js';
 import {icon} from './icons.js';
 import {local} from './realtime.js';
 import {cityName,displayName,providers} from './regional.js';
@@ -50,9 +50,11 @@ export function networkMap({get,atlas}){
   tracker=leafletFollow(map);
   const mark=positionLayer(map,L,p=>locationPreview(p,following));
   cancelLocation=locateButton($('geo').parentElement,p=>{
-   if(following||imprecise(p))return locationPreview(p,following);
+   if(mapImprecise(p))return {text:'La ubicación es demasiado imprecisa para centrar el mapa',problem:true};
+   if(following)follow(false);
    mark(p);
-   map.setView([p.lat,p.lng],positionZoom(p),{animate:false})
+   map.setView([p.lat,p.lng],positionZoom(p),{animate:false});
+   return imprecise(p)?'Ubicación aproximada':'Tu ubicación'
   });
   map.on('zoomend',()=>{if(!selected&&visible())markers()});
   new ResizeObserver(()=>{if(visible())map.invalidateSize({animate:false})}).observe($('geo'));

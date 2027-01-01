@@ -278,7 +278,7 @@ export function mobility(data,cam,dirty,onData){
  }
  function setLocation(coords){
   const [x,z]=project(coords.longitude,coords.latitude);
-  if(Math.abs(x)>6400||Math.abs(z)>5000){here=null;return false}
+  if(Math.abs(x)>7240||Math.abs(z)>5200){here=null;return false}
   here={x,z,accuracy:Number.isFinite(coords.accuracy)?coords.accuracy:0};return true
  }
  return {items,current,layers,enable,on,tick,rows,search,panel,nearby,stats,mapLines,draw,hit,setLocation,get here(){return here},get revision(){return revision}}

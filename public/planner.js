@@ -1,4 +1,4 @@
-import {readPosition,locationPreview,openBoard,imprecise} from './map-position.js';
+import {readPosition,imprecise,mapImprecise} from './map-position.js';
 import {localSuggestions,transferToDoor} from './address26.js';
 import {assess,targetFor,monitor,shortDay} from './enlace.js';
 import {planTime,eta} from './link-live.js';
@@ -163,9 +163,11 @@ export function planner({get,cam,mob,dirty,hm,enter,leave,tell,offset,refreshCli
    try{
     const p=await readPosition(navigator.geolocation);
     if(!open||id!==last)return;
-    if(imprecise(p)||!mob.setLocation({latitude:p.lat,longitude:p.lng,accuracy:p.accuracy}))return locationPreview(p);
+    if(mapImprecise(p)||p.accuracy>2500){tell('La ubicación es poco precisa para fijar el origen. Elígelo en el mapa.');return}
+    if(!mob.setLocation({latitude:p.lat,longitude:p.lng,accuracy:p.accuracy})){tell('Tu ubicación queda fuera de Vitoria-Gasteiz. Usa «Entre ciudades» o marca el punto en el mapa.');return}
+    if(imprecise(p))tell('Origen fijado con ubicación aproximada.');
     put('a',{...mob.here,name:'Mi ubicación',ico:'locate'})
-   }catch(e){if(open&&id===last)openBoard({error:e.message})}
+   }catch(e){if(open&&id===last)tell(e.message||'No se pudo obtener tu ubicación.')}
  }
  function message(msg){
   $('jResults').hidden=false;$('jResults').innerHTML='<p class="planMessage">'+esc(msg)+'</p>';job=false;update()

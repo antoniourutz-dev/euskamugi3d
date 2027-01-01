@@ -15,7 +15,7 @@ export function gpsMotion({ttl=100,duration=3,predictWindow=45}={}){
   if(v.gpsStopped||v.waiting||v.hold||v.t?.g?.status===1)return 0;
   const measured=v.gpsSpeed??v.t?.g?.pos?.speed;
   if(Number.isFinite(measured)&&measured>=0&&measured<=maxSpeed)return measured<.45?0:measured;
-  if(!prev||age<2||age>90)return 0;
+  if(!prev||age<2||age>180)return 0;
   const delta=v.d-prev.d,actual=Math.hypot(v.x-prev.x,v.z-prev.z),speed=delta/age;
   // Treat repeated or backwards fixes as stationary, and do not infer speed
   // from a remapped trip or a jump between widely separated route branches.
@@ -45,7 +45,8 @@ export function gpsMotion({ttl=100,duration=3,predictWindow=45}={}){
  function sample(rows,now=Date.now()/1000){
   const seen=new Set(),out=[];
   for(const v of rows){
-   const id=v.uid??v.t?.uid,stamp=v.stamp??v.t?.g?.stamp,limit=(v.provider??v.t?.g?.source)==='SIRI'?180:ttl;
+   const id=v.uid??v.t?.uid,stamp=v.stamp??v.t?.g?.stamp,src=v.provider??v.t?.g?.source;
+   const limit=src==='Dbus'?300:src==='SIRI'||src==='CTB · Bizkaibus'||src==='CTB · Metro Bilbao'||src==='Metro Bilbao'?180:ttl;
    if(!id||seen.has(id)||!v.gps||![stamp,v.x,v.z,v.d].every(Number.isFinite)||stamp<now-limit||stamp>now+30)continue;
    seen.add(id);
    const path=v.path??v.t?.path,key=v.pi??path;

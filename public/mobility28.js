@@ -2,7 +2,7 @@ import {interleave} from './transit-groups.js';
 import {icon} from './icons.js';
 import {esc} from './directory.js';
 import {project} from './network.js';
-import {readPosition,locationPreview,openBoard,imprecise} from './map-position.js';
+import {readPosition,mapImprecise} from './map-position.js';
 import {townCentre,codes,town} from './territory.js';
 import {local} from './realtime.js';
 import {forecast,weatherAt,weatherName} from './context.js';
@@ -453,10 +453,11 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   try{
    const p=await readPosition(navigator.geolocation);
    if(serial!==r)return;
+   if(mapImprecise(p)){warning('Precisión insuficiente para ordenar servicios cercanos.');return}
+   if(town(p.x,p.z)!==city){warning('Tu ubicación queda fuera de '+(codes[city]||'esta ciudad')+'.');return}
    warning('');
-   if(imprecise(p)||town(p.x,p.z)!==city)return locationPreview(p);
    ref={x:p.x,z:p.z};filter(false);if(rows[0])focus(rows[0],15,1500)
-  }catch(e){if(serial===r){warning('');openBoard({error:e.message})}}
+  }catch(e){if(serial===r)warning(e.message||'No se pudo obtener tu ubicación.')}
  };
  $('grid28').innerHTML=Object.entries(layers).map(([id,[label,ico,color]])=>
   '<div class="layer30" style="--color:'+color+'"><button data-layer="'+id+'" aria-pressed="false">'+icon(ico,19)+label+'</button>'+

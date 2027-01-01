@@ -177,22 +177,67 @@ async function aemetAlerts(){
  if(!ok.length)throw Error('Sin lecturas CAP válidas');
  return {stamp:Date.now()/1000,source:'AEMET',alerts:dedupeWeatherAlerts(ok.flatMap(r=>r.value))}
 }
+function normalizePem(raw){
+ const s=String(raw||'').trim().replace(/^["']|["']$/g,'').replace(/\\r\\n|\\n/g,'\n').replace(/\r\n/g,'\n').trim();
+ if(!s)return '';
+ const m=/^(-----BEGIN [^-]+-----)([\s\S]+?)(-----END [^-]+-----)$/.exec(s);
+ if(m){
+  const body=(m[2].replace(/\s+/g,'').match(/.{1,64}/g)||[]).join('\n');
+  return `${m[1]}\n${body}\n${m[3]}\n`
+ }
+ const body=(s.replace(/\s+/g,'').match(/.{1,64}/g)||[]).join('\n');
+ return `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----\n`
+}
+const EUSKALMET_ALERT_ZONES=['BIZKAIA_COAST','BIZKAIA_INTERIOR','GIPUZKOA_COAST','GIPUZKOA_INTERIOR','TRANSITION','CORE'];
 async function euskalmetAlerts(){
  const env=typeof process!=='undefined'?process.env:null;
- if(!env?.EUSKALMET_PRIVATE_KEY||!env?.EUSKALMET_EMAIL)return null;
+ const pem=normalizePem(env?.EUSKALMET_PRIVATE_KEY);
+ const email=String(env?.EUSKALMET_EMAIL||'').trim(),loginId=String(env?.EUSKALMET_LOGIN_ID||'').trim();
+ if(!pem||(!email&&!loginId))return null;
  const {createSign}=await import('node:crypto');
  const b64=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
  const iat=Math.floor(Date.now()/1000);
  const head=b64({alg:'RS256',typ:'JWT'});
- const body=b64({aud:'euskalmet.euskadi.eus',iss:env.EUSKALMET_ISS||'euskamugi3d',email:env.EUSKALMET_EMAIL,iat,exp:iat+300,version:'1.0.0'});
- const sig=createSign('RSA-SHA256').update(head+'.'+body).sign(env.EUSKALMET_PRIVATE_KEY.replace(/\\n/g,'\n'),'base64url');
- const [y,m,d]=madridDay(Date.now()).split('-');
- const r=await fetch(`https://api.euskadi.eus/euskalmet/alerts/forRegion/basque_country/at/${y}/${m}/${d}`,{
-  headers:{Authorization:'Bearer '+head+'.'+body+'.'+sig,Accept:'application/json'},
-  signal:AbortSignal.timeout(8500)
- });
- if(!r.ok)throw Error();
- return {stamp:Date.now()/1000,source:'Euskalmet',alerts:dedupeWeatherAlerts(parseEuskalmetAlerts(await r.json()))}
+ const claims={aud:'met01.apikey',iss:String(env?.EUSKALMET_ISS||'euskamugi3d').trim()||'euskamugi3d',iat,exp:iat+300,version:'1.0.0'};
+ if(email)claims.email=email;else claims.loginId=loginId;
+ const body=b64(claims);
+ const sig=createSign('RSA-SHA256').update(head+'.'+body).sign(pem,'base64url');
+ const authHeaders={Authorization:'Bearer '+head+'.'+body+'.'+sig,Accept:'application/json'};
+ const nowMs=Date.now();
+ const today=madridDay(nowMs),tomorrow=madridDay(nowMs+86400000),yesterday=madridDay(nowMs-86400000);
+ const fetchZoneDay=async(atDay,forDay)=>{
+  const [y,m,d]=atDay.split('-'),forYmd=forDay.replaceAll('-','');
+  const results=await Promise.allSettled(EUSKALMET_ALERT_ZONES.map(async zone=>{
+   const r=await fetch(`https://api.euskadi.eus/euskalmet/alerts/zones/${zone}/forecast/at/${y}/${m}/${d}/for/${forYmd}`,{
+    headers:authHeaders,signal:AbortSignal.timeout(8000)
+   });
+   if(r.status===401||r.status===403)throw Object.assign(Error('Euskalmet auth '+r.status),{auth:true});
+   if(r.status===404)return {ok:false,notFound:true,items:[]};
+   if(!r.ok)throw Error('Euskalmet HTTP '+r.status);
+   const json=await r.json();
+   const items=Array.isArray(json)?json:json?[json]:[];
+   return {ok:true,notFound:false,items:items.map(it=>it&&!it.zoneId?{...it,zoneId:zone}:it)}
+  }));
+  let okCount=0,notFoundCount=0;
+  const items=[];
+  for(const res of results){
+   if(res.status==='rejected'&&res.reason?.auth)throw res.reason;
+   if(res.status==='fulfilled'){
+    if(res.value.ok)okCount++;
+    if(res.value.notFound)notFoundCount++;
+    items.push(...res.value.items)
+   }
+  }
+  return {okCount,notFoundCount,items}
+ };
+ const [a,b]=await Promise.all([fetchZoneDay(today,today),fetchZoneDay(today,tomorrow)]);
+ let okCount=a.okCount+b.okCount,notFoundCount=a.notFoundCount+b.notFoundCount,records=[...a.items,...b.items];
+ if(!okCount){
+  const prev=await fetchZoneDay(yesterday,today);
+  okCount+=prev.okCount;notFoundCount+=prev.notFoundCount;records.push(...prev.items)
+ }
+ if(!okCount&&!notFoundCount)throw Error('Euskalmet sin respuesta válida');
+ return {stamp:Date.now()/1000,source:'Euskalmet',alerts:dedupeWeatherAlerts(parseEuskalmetAlerts(records))}
 }
 async function weatherAlerts(city=null){
  const now=Date.now()/1000;

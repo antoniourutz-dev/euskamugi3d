@@ -24,16 +24,46 @@ function normalizeLevel(raw,severity=''){
  return null
 }
 
+const EUSKALMET_ZONE_CITIES={
+ BIZKAIA_COAST:['bi'],BIZKAIA_INTERIOR:['bi'],
+ GIPUZKOA_COAST:['ss'],GIPUZKOA_INTERIOR:['ss'],
+ TRANSITION:['vg'],CORE:['vg'],
+ SEA:['bi','ss']
+};
+const EUSKALMET_ZONE_LABELS={
+ BIZKAIA_COAST:'Costa de Bizkaia',BIZKAIA_INTERIOR:'Interior de Bizkaia',
+ GIPUZKOA_COAST:'Costa de Gipuzkoa',GIPUZKOA_INTERIOR:'Interior de Gipuzkoa',
+ TRANSITION:'Álava central',CORE:'Eje del Ebro',SEA:'Zona marítimo-costera'
+};
+const EUSKALMET_CAUSES={
+ PERSISTENT_PRECIPITATIONS:'Lluvia persistente',
+ INTENSE_PRECIPITATIONS:'Lluvia intensa',
+ SNOW:'Nieve',
+ WIND_ON_EXPOSED_ZONES:'Viento en zonas expuestas',
+ WIND_ON_NOT_EXPOSED_ZONES:'Viento',
+ SEA_COAST_RISK_GALE:'Galerna',
+ HIGH_ALTITUDE_WAVES:'Oleaje',
+ HIGH_PERSISTENT_TEMPERATURES:'Temperaturas altas persistentes',
+ EXTREME_HIGH_TEMPERATURES:'Temperaturas muy altas',
+ LOW_TEMPERATURES_FROST:'Heladas',
+ SEA_COAST_RISK_2MILE_NAVIGATION:'Riesgo marítimo-costero',
+ SEA_COAST_RISK_IMPACT_ON_COAST:'Impacto en costa',
+ FOREST_FIRE_RISK:'Riesgo de incendio forestal',
+ SEA_COAST_RISK_WATER_PROJECTIONS:'Salpicaduras en costa',
+ OTHER_CAUSES:'Fenómeno adverso'
+};
+
 function citiesFromZone(codes,area=''){
  const out=new Set();
  for(const code of codes){
-  const c=String(code).trim();
+  const raw=String(code).trim(),upper=raw.toUpperCase(),c=raw.toLowerCase();
+  if(EUSKALMET_ZONE_CITIES[upper])for(const city of EUSKALMET_ZONE_CITIES[upper])out.add(city);
   if(c.startsWith('7501')||c==='01'||c==='araba'||c==='alava')out.add('vg');
   if(c.startsWith('7548')||c==='48'||c==='bizkaia'||c==='vizcaya')out.add('bi');
   if(c.startsWith('7520')||c==='20'||c==='gipuzkoa'||c==='guipuzcoa')out.add('ss');
  }
  const text=area.toLowerCase();
- if(/\b(araba|[aá]lava|llanada|vitoria|gasteiz|rioja alavesa)\b/.test(text))out.add('vg');
+ if(/\b(araba|[aá]lava|llanada|vitoria|gasteiz|rioja alavesa|eje del ebro)\b/.test(text))out.add('vg');
  if(/\b(bizkaia|vizcaya|bilbao|encartaciones|nervi[oó]n)\b/.test(text))out.add('bi');
  if(/\b(gipuzkoa|guip[uú]zcoa|donostia|san sebasti[aá]n|bidasoa|debagoiena)\b/.test(text))out.add('ss');
  return [...out]
@@ -118,34 +148,72 @@ export function parseAemetCap(xml,now=Date.now()/1000){
  return out
 }
 
-// Parse Euskalmet REST API alerts payload (used when EUSKALMET_* env vars are configured).
+function euskalmetDayWindow(a,desc){
+ let targetDay=/\/for\/(\d{8})/.exec(String(a.oid||''))?.[1]||'';
+ if(!targetDay&&a.for){
+  const ms=Date.parse(a.for);
+  if(Number.isFinite(ms))targetDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(ms+6*3600*1000).replaceAll('-','')
+ }
+ if(!/^\d{8}$/.test(targetDay))return null;
+ let startSec=0,endSec=86400;
+ const span=/(?:desde\s+las?|entre\s+las?)\s+(\d{1,2})(?::(\d{2}))?\s+(?:hasta\s+las?|y\s+las?)\s+(\d{1,2})(?::(\d{2}))?/i.exec(desc)||
+  /\bde\s+(\d{1,2})(?::(\d{2}))?\s+a\s+(\d{1,2})(?::(\d{2}))?\s*(?:h|hora)/i.exec(desc);
+ if(span){
+  const h1=Math.min(24,Number(span[1])),m1=Number(span[2]||0);
+  const h2=Math.min(24,Number(span[3])),m2=Number(span[4]||0);
+  startSec=h1*3600+m1*60;
+  endSec=(h2===0&&m2===0?24:h2)*3600+m2*60;
+  if(endSec<=startSec)endSec=86400
+ }else{
+  const until=/hasta\s+las?\s+(\d{1,2})(?::(\d{2}))?/i.exec(desc);
+  if(until){
+   const h2=Math.min(24,Number(until[1])),m2=Number(until[2]||0);
+   endSec=(h2===0&&m2===0?24:h2)*3600+m2*60
+  }
+ }
+ return {onset:madridToEpoch(targetDay,startSec),expires:madridToEpoch(targetDay,endSec)}
+}
+
+// Parse Euskalmet REST API alerts payload (supports both official alertForecastData and simplified lists).
 export function parseEuskalmetAlerts(payload,now=Date.now()/1000){
- const list=Array.isArray(payload)?payload:payload?.alerts||payload?.items||[];
+ const list=Array.isArray(payload)?payload:payload?.alerts?payload.alerts:(payload?.zoneId||payload?.oid||payload?.severity)?[payload]:payload?.items?(Array.isArray(payload.items)?payload.items:[payload.items]):[];
  const out=[];
  for(const a of list){
-  const level=normalizeLevel(String(a.level||a.color||a.severity||a.status||''));
-  if(!level)continue;
-  const onset=Date.parse(a.from||a.startDate||a.onset||a.initDate)/1000;
-  const expires=Date.parse(a.to||a.endDate||a.expires||a.finishDate)/1000;
-  if(!Number.isFinite(expires)||expires<=now)continue;
-  const area=String(a.region?.es||a.zone?.es||a.area||a.territory||'').trim();
-  const zoneIds=[a.regionId,a.zoneId,a.territoryId].filter(Boolean).map(String);
-  const cities=citiesFromZone(zoneIds,area);
-  const targetCities=cities.length?cities:['vg','bi','ss'];
-  const event=String(a.type?.es||a.event?.es||a.event||a.title?.es||'Fenómeno adverso').trim();
-  out.push({
-   id:['em',level,event,Math.round(onset||0),Math.round(expires),targetCities.join(',')].join('|'),
-   level,
-   event,
-   headline:String(a.title?.es||a.headline||`Aviso ${level} por ${event.toLowerCase()}`).slice(0,180),
-   description:String(a.description?.es||a.description||'').slice(0,280),
-   area:area.slice(0,140),
-   cities:targetCities,
-   onset:Number.isFinite(onset)?onset:now,
-   expires,
-   source:'Euskalmet',
-   url:'https://www.euskalmet.euskadi.eus/'
-  })
+  if(!a||typeof a!=='object')continue;
+  const baseLevel=normalizeLevel(String(a.level||a.color||a.severity||a.status||''));
+  const subItems=Array.isArray(a.items)?a.items:(a.items&&typeof a.items==='object')?[a.items]:[null];
+  for(const item of subItems){
+   const level=normalizeLevel(String(item?.level||item?.severity||''))||baseLevel;
+   if(!level)continue;
+   const desc=String(item?.descriptionByLang?.SPANISH||item?.descriptionByLang?.es||item?.description?.es||item?.description||a.descriptionByLang?.SPANISH||a.description?.es||a.description||'').replace(/\s+/g,' ').trim();
+   let onset=Date.parse(item?.from||item?.startDate||a.from||a.startDate||a.onset||a.initDate)/1000;
+   let expires=Date.parse(item?.to||item?.endDate||a.to||a.endDate||a.expires||a.finishDate)/1000;
+   if(!Number.isFinite(expires)){
+    const win=euskalmetDayWindow(a,desc);
+    if(win){if(!Number.isFinite(onset))onset=win.onset;expires=win.expires}
+   }
+   if(!Number.isFinite(expires)||expires<=now)continue;
+   const zoneKey=String(a.zoneId||'').trim().toUpperCase();
+   const area=String(a.nameByLanguage?.SPANISH||a.region?.es||a.zone?.es||EUSKALMET_ZONE_LABELS[zoneKey]||a.area||a.territory||'').trim();
+   const zoneIds=[a.regionId,a.zoneId,a.territoryId].filter(Boolean).map(String);
+   const cities=citiesFromZone(zoneIds,area);
+   const targetCities=cities.length?cities:['vg','bi','ss'];
+   const causeKey=String(item?.cause||a.cause||'').trim().toUpperCase();
+   const event=EUSKALMET_CAUSES[causeKey]||String(item?.type?.es||item?.event?.es||item?.event||a.type?.es||a.event?.es||a.event||a.title?.es||'Fenómeno adverso').trim();
+   out.push({
+    id:['em',level,event,Math.round(onset||0),Math.round(expires),targetCities.join(',')].join('|'),
+    level,
+    event,
+    headline:String(item?.title?.es||a.title?.es||a.headline||`Aviso ${level} por ${event.toLowerCase()}`).slice(0,180),
+    description:desc.slice(0,280),
+    area:area.slice(0,140),
+    cities:targetCities,
+    onset:Number.isFinite(onset)?onset:now,
+    expires,
+    source:'Euskalmet',
+    url:'https://www.euskalmet.euskadi.eus/'
+   })
+  }
  }
  return out
 }

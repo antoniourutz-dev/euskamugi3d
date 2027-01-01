@@ -1,9 +1,9 @@
 import {gpsMotion} from './gps-motion.js';
 import {isPublished} from './live-status.js';
 import {miniature} from './bizi-fleet.js';
-import {positionLayer,positionZoom,locationPreview,imprecise} from './map-position.js';
+import {positionLayer,positionZoom,locationPreview,imprecise,mapImprecise} from './map-position.js';
 import {urbanLayout,zoomAtScale,metresPerPixel} from './city-view.js';
-import {project} from './network.js';
+import {project,clamp} from './network.js';
 import {leafletFollow} from './follow-view.js';
 import {landscape} from './relief29.js';
 import {arrange} from './pins28.js';
@@ -22,7 +22,7 @@ export const tint=l=>l.color||(l.k&&l.op&&!l.regional?lineColor(l.op,l.k):l.kind
 const ll=p=>Array.isArray(p)?[42.85-p[1]/111100,p[0]/81740-2.675]:[42.85-p.z/111100,p.x/81740-2.675];
 const pin=(html,width=30,height=30)=>L.divIcon({className:'tag26',html,iconSize:[width,height],iconAnchor:[width/2,height/2]});
 const A='#53efbe',B='#c5a5ff';
-export function chart({select,pick,chooseCity}){
+export function chart({select,pick,chooseCity,switchCity,show2d}){
  const map=L.map('land',{zoomControl:false,preferCanvas:true,zoomSnap:.25,minZoom:6,maxZoom:18,attributionControl:true});
  map.attributionControl.setPrefix(false);
  const attr='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
@@ -41,7 +41,7 @@ export function chart({select,pick,chooseCity}){
  });
  const route=L.layerGroup().addTo(map),markers=L.layerGroup().addTo(map),floats=L.layerGroup().addTo(map),moving=new Map();
  let offset={ox:0,oy:0};
- const motion=gpsMotion();let motionFrame=0,motionRows=[],motionFollow;
+ const motion=gpsMotion({duration:12});let motionFrame=0,motionRows=[],motionFollow;
  // A hidden Leaflet pane can retain the dimensions from before a phone rotation.
  // Measure the visible element before computing offsets, even on the first setView.
  function layout2D(){
@@ -310,12 +310,27 @@ export function chart({select,pick,chooseCity}){
  $('rotateRight').onclick=()=>scene?.turn(30);
  $('north').onclick=()=>scene?.north();
  $('viewAll').onclick=center;
- function locate(p,tracking){
-  if(imprecise(p)||tracking||(c?town(p.x,p.z)!==c:!cities.includes(town(p.x,p.z))))return locationPreview(p,tracking);
+ async function locate(p,tracking){
+  if(mapImprecise(p))return {text:'La ubicación es demasiado imprecisa para centrar el mapa',problem:true};
+  const hit=town(p.x,p.z);
+  if(c&&hit&&hit!==c&&['vg','bi','ss'].includes(hit)&&switchCity)return switchCity(hit,p);
   here=p;pinPosition(p);
-  const inside=scene?.locate(p);
-  if(inside===false||(!scene&&$('land').hidden))return locationPreview(p,tracking);
-  focus(p,positionZoom(p),Math.min(8000,Math.max(650,(p.accuracy||0)*5)))
+  if(!scene&&!$('land').hidden){
+   map.setView([p.lat,p.lng],positionZoom(p),{animate:false});
+   return imprecise(p)?'Ubicación aproximada':c&&hit!==c?'Ubicación fuera de '+codes[c]:'Tu ubicación'
+  }
+  if(scene){
+   if(scene.locate(p)){
+    focus(p,positionZoom(p),clamp((p.accuracy||0)*4,650,5200));
+    return imprecise(p)?'Ubicación aproximada':'Tu ubicación'
+   }
+   if(hit===c&&show2d){
+    await show2d(p);
+    return imprecise(p)?'Ubicación aproximada · Vista 2D':'Tu ubicación · Vista 2D'
+   }
+  }
+  if(!imprecise(p))return locationPreview(p,tracking);
+  return {text:'Tu ubicación queda fuera de '+(codes[c]||'esta zona'),problem:true}
  }
  function reference(){
   if(here&&town(here.x,here.z)===c)return {...here,name:'Mi ubicación'};

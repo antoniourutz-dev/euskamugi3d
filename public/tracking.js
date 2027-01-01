@@ -4,6 +4,7 @@ import {midnight} from './context.js';
 import {decode,local} from './realtime.js';
 import {regionRows,selectRow,displayName,norm} from './regional.js';
 import {updateRow} from './link-live.js';
+import {fixTtl} from './live-status.js';
 export const latLng=p=>[42.85-p.z/111100,-2.675+p.x/81740];
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 export function unpackPath(values){
@@ -81,7 +82,7 @@ export function positions(op,payload,now=Date.now()/1000,modified){
  const map=new Map();
  function put(id,stamp,lat,lon,day,route,source,delay,published=false,speed,status){
   const tid=typeof id==='string'?id.trim():id,rid=typeof route==='string'?route.trim()||null:route;
-  if(!tid||!fresh(stamp,now,source==='SIRI'?180:100)||!(lat>35&&lat<45&&lon>-10&&lon<5))return;
+  if(!tid||!fresh(stamp,now,fixTtl(source))||!(lat>35&&lat<45&&lon>-10&&lon<5))return;
   const [x,z]=project(lon,lat);
   map.set(tid,{x,z,stamp,day,route:rid,source,delay,published,...(Number.isFinite(speed)?{speed}:{}),...(Number.isFinite(status)?{status}:{})})
  }
@@ -104,10 +105,11 @@ export function positions(op,payload,now=Date.now()/1000,modified){
   // Some publishers timestamp GTFS-RT in milliseconds. Freshness still applies per fix.
   const seconds=t=>t>=1e12&&t<1e13?t/1000:t;
   const time=seconds(payload?.header?.stamp);
-  if(!fresh(time,now,180))return map;
+  const source=op==='dbus'?'Dbus':op==='bizkaibus'?'CTB · Bizkaibus':op==='metro_bilbao'?'Metro Bilbao':'Moveuskadi';
+  if(!fresh(time,now,Math.max(180,fixTtl(source))))return map;
   for(const item of payload.items||[]){
    const v=item.vehicle;
-   if(!item.deleted&&v?.pos)put(v.trip?.id,seconds(v.stamp)||time,v.pos.lat,v.pos.lon,v.trip?.date,v.trip?.route,'Moveuskadi',undefined,false,v.pos.speed,v.status)
+   if(!item.deleted&&v?.pos)put(v.trip?.id,seconds(v.stamp)||time,v.pos.lat,v.pos.lon,v.trip?.date,v.trip?.route,source,undefined,false,v.pos.speed,v.status)
   }
  }
  return map
@@ -122,7 +124,7 @@ export const alternatives={
  bilbobus:[['bilbobus/positions','Moveuskadi'],['bilbobus/municipal/positions','Ayuntamiento de Bilbao'],['bilbobus/ctb/positions','CTB'],['bilbobus/siri','SIRI']],
  pesa:[['pesa/positions','Moveuskadi'],['pesa/siri','SIRI']],
  bizkaibus:[['bizkaibus/positions','CTB · Bizkaibus']],
- metro_bilbao:[['metro_bilbao/positions','Moveuskadi'],['metro_bilbao/ctb/positions','CTB']],
+ metro_bilbao:[['metro_bilbao/positions','Metro Bilbao'],['metro_bilbao/ctb/positions','CTB · Metro Bilbao']],
  la_union:[['la_union/positions','CTB']]
 };
 export async function vehicleFeed(op){
@@ -146,7 +148,7 @@ export function matchFix(row,feeds,now){
  for(const journey of [row,...(row.variants||[])]){
   for(const key of (row.op==='alavabus'?['alavabus','siri']:[row.op])){
    const f=feeds?.[key]?.get(journey.id);
-   if(!f||f.day&&f.day!==row.serviceDay||f.route&&f.route!==row.route||!fresh(f.stamp,now,f.source==='SIRI'?180:100))continue;
+   if(!f||f.day&&f.day!==row.serviceDay||f.route&&f.route!==row.route||!fresh(f.stamp,now,fixTtl(f.source)))continue;
    found.push(f)
   }
  }

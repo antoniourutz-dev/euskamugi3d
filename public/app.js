@@ -5,7 +5,8 @@ import {cameraDistance,chase,viewAngle} from './bizi-tour.js';
 import {lineView} from './line-view.js';
 import {atHome,homeView,smallView,viewOffset} from './city-view.js';
 import {lineGroups,setGroup,groupButtons} from './transit-groups.js';
-import {locateButton,positionPin,locationPreview,readPosition,openBoard,imprecise} from './map-position.js';
+import {locateButton,positionPin,locationPreview,readPosition,imprecise,mapImprecise} from './map-position.js';
+import {town} from './territory.js';
 import {neutral} from './follow-view.js';
 import {cameraHTML,syncCameras,disposeCamera} from './camera-images.js';
 import {readPlan} from './enlace.js';
@@ -159,9 +160,10 @@ function list(k){
 async function near(){
  try{
   const p=await readPosition(navigator.geolocation);
-  if(imprecise(p)||!mob.setLocation({latitude:p.lat,longitude:p.lng,accuracy:p.accuracy}))return locationPreview(p);
+  if(mapImprecise(p)){tell('Precisión insuficiente para mostrar servicios cercanos.');return}
+  if(!mob.setLocation({latitude:p.lat,longitude:p.lng,accuracy:p.accuracy})){tell('Tu ubicación queda fuera de Vitoria-Gasteiz.');return}
   list('near')
- }catch(e){openBoard({error:e.message})}
+ }catch(e){tell(e.message||'No se pudo obtener tu ubicación.')}
 }
 function collapse(value){
  $('layers').hidden=value;$('expand').hidden=!value;
@@ -196,12 +198,23 @@ function recenter(){
  dirty()
 }
 function showMyPosition(p){
- const inside=!imprecise(p)&&mob.setLocation({latitude:p.lat,longitude:p.lng,accuracy:p.accuracy});
- if(!inside||follow||plan?.open)return locationPreview(p,follow);
- close(false);
- if(compact())collapse(true);
- cam.move({...neutral,...offset(),x:p.x,z:p.z,dist:clamp((p.accuracy||0)*5,610,7800),tilt:27},true);
- dirty()
+ if(mapImprecise(p))return {text:'La ubicación es demasiado imprecisa para centrar el mapa',problem:true};
+ const inside=mob.setLocation({latitude:p.lat,longitude:p.lng,accuracy:p.accuracy});
+ if(inside){
+  if(!plan?.open)close(false);
+  if(compact())collapse(true);
+  cam.move({...neutral,...offset(),x:p.x,z:p.z,dist:clamp((p.accuracy||0)*4,610,5200),tilt:30},true);
+  dirty();
+  return imprecise(p)?'Ubicación aproximada':'Tu ubicación'
+ }
+ const hit=town(p.x,p.z);
+ if((hit==='bi'||hit==='ss')&&!plan?.open){
+  try{sessionStorage.setItem('em3d-locate',JSON.stringify(p))}catch{}
+  location.assign('/viaje.html?ciudad='+hit);
+  return {text:'Abriendo '+(hit==='bi'?'Bilbao':'Donostia')+'…',noPrecision:true}
+ }
+ if(!imprecise(p))return locationPreview(p,follow);
+ return {text:'Tu ubicación queda fuera de Vitoria-Gasteiz',problem:true}
 }
 function openPanel(p){
  $('query').value='';$('results').hidden=true;tabState();
@@ -789,6 +802,11 @@ async function init(){
  window.addEventListener('pagehide',disposeCamera);
  document.addEventListener('visibilitychange',()=>syncCameras());
  if(entry.get('plan')==='1')plan.start();
+ try{
+  const pending=JSON.parse(sessionStorage.getItem('em3d-locate'));
+  sessionStorage.removeItem('em3d-locate');
+  if(pending&&Number.isFinite(pending.lat)&&Number.isFinite(pending.lng))showMyPosition(pending)
+ }catch{}
  requestAnimationFrame(t=>{lastFrame=t;loop(t);$('loading').style.opacity=0;setTimeout(()=>$('loading').hidden=true,360)});
 }
 init().catch(e=>{console.error(e);$('loadText').textContent='No se ha podido cargar el mapa. '+e.message;$('loading').classList.add('retry')})

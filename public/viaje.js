@@ -6,7 +6,7 @@ import {urbanShell} from './urban-shell.js';
 import {cityClock} from './urban-clock.js';
 import {smallView,vitoriaUrl} from './city-view.js';
 import './light29.js';
-import {locateButton,readPosition,imprecise,openBoard} from './map-position.js';
+import {locateButton,readPosition,imprecise,mapImprecise,openBoard} from './map-position.js';
 import {linePicker} from './visibility29.js';
 import {mobility} from './mobility28.js';
 import {cities as towns,localPoint,promptPlaces,mapPoint} from './planner-scope.js';
@@ -43,14 +43,27 @@ const worker=new Worker('/travel-worker.js',{type:'module'});
 const endpoints={origin:null,target:null};
 let trip3d=true;
 let current='origin',active='vg',mode='form',picking=false,home=null,suggested=[],preferred=null,request=0,query,result,index=0,busy=false;
-let routeCity=null,returnLayer='',shortcuts=[],locationAttempt=0;
+let routeCity=null,returnLayer='',shortcuts=[],locationAttempt=0,pendingLocate=null;
 const homeKey='gasteiz26-casa';
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon,18);
 const initialGo=$('go').innerHTML;
 const map=chart({pick:pickLocation,select:selectObject,
- chooseCity:c=>{if(mode==='form')set(current,townCentre(c))}
+ chooseCity:c=>{if(mode==='form')set(current,townCentre(c))},
+ switchCity:(targetCity,p)=>{
+  if(targetCity==='vg'){
+   try{sessionStorage.setItem('em3d-locate',JSON.stringify(p))}catch{}
+   location.assign('/mapa.html');
+   return {text:'Abriendo Vitoria-Gasteiz…',noPrecision:true}
+  }
+  pendingLocate=p;openCity(targetCity);
+  return {text:'Abriendo '+codes[targetCity]+'…',noPrecision:true}
+ },
+ show2d:async p=>{auto2d=true;d3=false;await showCity();await map.locate(p,false)}
 });
-const cancelLocation=locateButton($('chart'),p=>map.locate(p,mode==='urban'&&!!following));
+const cancelLocation=locateButton($('chart'),p=>{
+ if(mode==='urban'&&following){following=null;drawFleet(true)}
+ return map.locate(p,false)
+});
 const urbanLayers=mobility({
  paint:()=>{if(mode==='urban')map.layers(urbanLayers.frame(),urbanLayers.weather)},
  focus:(...args)=>{if(selected){clearSelection();drawFleet(true)}map.focus(...args)},fit:map.fit,center:map.center,
@@ -335,12 +348,17 @@ $('locate').onclick=async()=>{
  try{
   const p=await readPosition(navigator.geolocation);
   if(mode!=='form'||ticket!==locationAttempt)return;
-  message('');
   const c=town(p.x,p.z);
-  if(imprecise(p)||!c||routeCity&&c!==routeCity)return openBoard({point:p,field,other:endpoints[field==='origin'?'target':'origin']});
+  if(mapImprecise(p)||p.accuracy>2500){message('La ubicación es demasiado imprecisa para fijar el punto. Elígelo en el mapa.',true);return}
+  if(!c||routeCity&&c!==routeCity){
+   if(!imprecise(p))return openBoard({point:p,field,other:endpoints[field==='origin'?'target':'origin']});
+   message(routeCity?'Tu ubicación queda fuera de '+codes[routeCity]+'. Usa «Entre ciudades» o elige el punto en el mapa.':'Tu ubicación queda fuera de las capitales y Arrasate. Busca una parada o marca el punto en el mapa.',true);
+   return
+  }
+  message(imprecise(p)?'Punto fijado con ubicación aproximada.':'');
   pointAt(field,p.lat,p.lng,'Mi ubicación')
  }catch(e){
-  if(mode==='form'&&ticket===locationAttempt){message('');openBoard({error:e.message,field,other:endpoints[field==='origin'?'target':'origin']})}
+  if(mode==='form'&&ticket===locationAttempt)message(e.message||'No se pudo obtener tu ubicación.',true)
  }
 };
 function loading(value){
@@ -527,7 +545,7 @@ const display=lineView(show=>{
  if(!show&&selected?.uid)clearSelection();
  drawFleet(true)
 });
-let networkReady=false,vehicles=[],stops=[],urbanAlerts=[],urbanStatus=[],selected=null,routeLine=null,following=null,d3=true,selectionList=[];
+let networkReady=false,livePending=false,earlyTimer=0,vehicles=[],stops=[],urbanAlerts=[],urbanStatus=[],selected=null,routeLine=null,following=null,d3=true,selectionList=[];
 let auto2d=false,net=null,tab='lines',solo=null,variant=null,zone=null,page=50,operator='';
 const alertsForLine=k=>urbanAlerts.filter(a=>a.lines.includes(k));
 const alertsForStop=s=>urbanAlerts.filter(a=>a.stops.includes(s.key)||s.lines?.some(k=>a.lines.includes(k)));
@@ -728,7 +746,7 @@ function drawFleet(reset){
  const visible=vehicles.filter(p=>isPublished(p)&&(!p.remote||solo&&!d3||following===p.uid&&!d3)&&(p.uid===following||set.has(p.k)&&(!pattern||p.variant===variant)));
  shownVehicles=visible;
  if(following&&!vehicles.some(v=>v.uid===following&&isPublished(v)))following=null;
- timeView.update(visible.filter(nearZone),!networkReady||busy&&!vehicles.length,!display.vehicles);
+ timeView.update(visible.filter(nearZone),!networkReady||livePending||(busy&&!vehicles.length),!display.vehicles);
  const choice={service:selected?.service?selected:null,stopKeys:pattern?pattern.points.map(p=>p[0]):null,explicit:picker.custom()||!!operator,sid:selected?.key,uid:selected?.uid,k:selected?.k||solo||(enabled.length===1?enabled[0]:null),pi:pattern?.pi};
  map.paint({weather:urbanLayers.weather,mobility:urbanLayers.frame(),vehicles:display.vehicles?visible:[],stops:filtered,line:routeLine,follow:following,net,enabled,choice,solo,variant:pattern?.pi},reset);
  if(reset){
@@ -737,7 +755,7 @@ function drawFleet(reset){
   linked.disabled=false;linked.dataset.off=String(off);
   linked.querySelector('b').textContent='Elegir líneas';
   $('linkedCount30').textContent=off?'Líneas apagadas':enabled.length+(enabled.length===1?' línea · ':' líneas · ')+n+' localizados';
-  $('urbanCount').textContent=off?'Líneas apagadas. Usa «Mostrar» en un grupo o elige «Principales».':n?n+(n===1?' posición publicada':' posiciones publicadas'):'Sin posiciones recientes. Consulta las paradas.';
+  $('urbanCount').textContent=off?'Líneas apagadas. Usa «Mostrar» en un grupo o elige «Principales».':n?n+(n===1?' posición publicada':' posiciones publicadas'):livePending?'Consultando posiciones en directo…':'Sin posiciones recientes. Consulta las paradas.';
   if(busy&&enabled.some(k=>!net.lines[k].paths.length))$('urbanCount').textContent='Cargando líneas seleccionadas…';
   selectionList=[];lineHeader();
   let s='';
@@ -970,6 +988,9 @@ async function showCity(keepPose=false){
    params.delete('plan');beginTrip(true)
   }
  });
+ if(pendingLocate&&town(pendingLocate.x,pendingLocate.z)===active){
+  const target=pendingLocate;pendingLocate=null;map.locate(target,false);return
+ }
  if(urbanLayers.current&&!selected){urbanLayers.position();return}
  if(selected)map.focus(selected);else if(solo&&net&&(!d3||isTrain(net.lines[solo]?.operator)))map.fit(fullPoints());else if(solo&&net)map.fit(fullPoints().filter(([x,z])=>town(x,z)===active));else if(zone)map.focus(zone,14.4,2650)
 }
@@ -993,7 +1014,8 @@ function openCity(c,startLayer=urbanLayers.kind){
  if(auto2d){d3=true;auto2d=false}
  cancelPick();endSearch();loading(false);
  document.body.dataset.transitCity=c;
- request++;networkReady=false;active=c;vehicles=[];shownVehicles=[];urbanAlerts=[];urbanStatus=[];picker.reset(c);
+ clearTimeout(earlyTimer);earlyTimer=0;
+ request++;networkReady=false;livePending=true;active=c;vehicles=[];shownVehicles=[];urbanAlerts=[];urbanStatus=[];picker.reset(c);
  linked.disabled=true;linked.dataset.off='false';$('linkedCount30').textContent='Consultando líneas…';linked.querySelector('b').textContent='Elegir líneas';
  net=drawn=solo=variant=null;operator='';expandedGroups.clear();tabView('lines');
  zone=zoneList().find(p=>norm(p.name)===norm(params.get('zona')||''))||null;
@@ -1025,6 +1047,7 @@ function refresh(force=false){
  }
 }
 function fail(s){
+ clearTimeout(earlyTimer);earlyTimer=0;livePending=false;
  loading(false);busy=false;
  if(mode==='form')message(s,true);
  else if(mode==='urban'){timeView.update(vehicles);$('urbanCount').textContent=s;}
@@ -1042,8 +1065,16 @@ worker.onmessage=({data:d})=>{
  if(d.kind==='error')return fail(d.message);
  if(d.status){urbanStatus=d.status;sourceRows(d.status)}
  if(d.kind==='fleet'){
-  if(!networkReady)nextCheck=Date.now()+5500;
   const first=!networkReady;
+  if(first){
+   nextCheck=Date.now()+1800;
+   clearTimeout(earlyTimer);
+   earlyTimer=setTimeout(()=>{if(mode==='urban'&&!busy)refresh(true)},1850)
+  }else{
+   clearTimeout(earlyTimer);earlyTimer=0;
+   livePending=d.status.some(s=>s.staleIds)&&!d.vehicles.some(v=>!v.remote);
+   if(livePending)earlyTimer=setTimeout(()=>{if(livePending){livePending=false;drawFleet(true)}},12000)
+  }
   if(d.net){
    net=d.net;picker.load(net);
    if(first&&params.get('ciudad')===active&&Object.hasOwn(net.lines,params.get('linea')))solo=params.get('linea');
@@ -1081,7 +1112,7 @@ function expireReadings(){
  if(mode==='urban'){
   const recent=vehicles.filter(v=>isPublished(v));
   if(recent.length!==vehicles.length){vehicles=recent;drawFleet(true)}
-  else timeView.update(shownVehicles.filter(nearZone),!networkReady,!display.vehicles)
+  else timeView.update(shownVehicles.filter(nearZone),!networkReady||livePending,!display.vehicles)
  }else if(mode==='results'&&result?.tracking){
   let expired=false;
   for(const leg of result.tracking||[])for(const e of leg?.events||[]){
@@ -1097,6 +1128,11 @@ function start(){
  let q;
  try{home=JSON.parse(localStorage.getItem(homeKey));if(!valid(home)||!Object.hasOwn(centres,home.c))home=null}catch{}
  try{q=JSON.parse(sessionStorage.getItem('vg26-input'));sessionStorage.removeItem('vg26-input')}catch{}
+ try{
+  const saved=JSON.parse(sessionStorage.getItem('em3d-locate'));
+  sessionStorage.removeItem('em3d-locate');
+  if(saved&&Number.isFinite(saved.lat)&&Number.isFinite(saved.lng))pendingLocate=saved
+ }catch{}
  const from=params.get('desde'),to=params.get('hasta'),city=params.get('ciudad');
  buttons();updateHome();
  if(towns.includes(city)){openCity(city,params.get('capa'));return}

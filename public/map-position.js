@@ -18,7 +18,7 @@ export function readPosition(geo){
    },err=>{
     if(!precise||![2,3].includes(err?.code))return fail(err);
     try{attempt(false)}catch{fail(err)}
-   },{enableHighAccuracy:precise,maximumAge:15000,timeout:precise?8000:4000})
+   },{enableHighAccuracy:precise,maximumAge:15000,timeout:precise?6000:8000})
   }
   try{attempt(true)}catch{fail()}
  })
@@ -52,9 +52,10 @@ export function locateButton(root,show){
    const note=await show(p);
    if(id!==serial)return;
    const precision=p.accuracy?' · Precisión de '+(p.accuracy<1000?Math.ceil(p.accuracy)+'\u00a0m':(p.accuracy/1000).toLocaleString('es-ES',{maximumFractionDigits:1})+'\u00a0km'):'';
-   say(note===false?'':(note||'Tu ubicación')+precision)
+   if(note&&typeof note==='object')say(note.text+(note.noPrecision?'':precision),!!note.problem);
+   else say(note===false?'':(note||'Tu ubicación')+precision)
   }catch(err){
-   if(id===serial){say('');await openBoard({error:err?.message||'No se pudo mostrar la ubicación.'})}
+   if(id===serial)say(err?.message||'No se pudo obtener tu ubicación.',true)
   }finally{if(id===serial)done()}
  };
  return ()=>{serial++;done();say('')}
@@ -100,6 +101,7 @@ export function positionZoom(p){
 
 // Timetables and the station index load only on explicit request.
 export const imprecise=p=>p.accuracy==null||p.accuracy>700;
+export const mapImprecise=p=>p.accuracy==null||p.accuracy>5000;
 export async function openBoard(options={}){
  try{
   const {showBoard}=await import('./zones.js');

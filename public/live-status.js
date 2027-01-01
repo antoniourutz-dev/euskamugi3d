@@ -1,7 +1,8 @@
 // A timetable is useful at a stop, but never a source of vehicle coordinates.
+export const fixTtl=source=>source==='Dbus'?300:source==='SIRI'||source==='CTB · Bizkaibus'||source==='CTB · Metro Bilbao'||source==='Metro Bilbao'?180:100;
 export function isPublished(v,now=Date.now()/1000){
  const stamp=v?.stamp??v?.t?.g?.stamp;
- const ttl=(v?.provider||v?.t?.g?.source)==='SIRI'?180:100;
+ const ttl=fixTtl(v?.provider||v?.t?.g?.source);
  return !!v?.gps&&Number.isFinite(stamp)&&stamp>=now-ttl&&stamp<=now+30&&Number.isFinite(v.x)&&Number.isFinite(v.z)
 }
 export function isForecast(v,now=Date.now()/1000){

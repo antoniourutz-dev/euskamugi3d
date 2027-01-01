@@ -73,7 +73,7 @@ export function skyView(c,city,select){
  });
  let net,reference,chart,colors={},enabled=new Set(),choice,frame={},W,H,dirty=true,wasMoving=false,raf,last=0,lightMinute;
  let resizePending=false;
- const motion=gpsMotion();
+ const motion=gpsMotion({duration:12});
  let rawTracked=[],wasInterpolating=false;
  let follow,suspended=false,tracked=[],visibleKey='',frameTime=0;
  function network(source){

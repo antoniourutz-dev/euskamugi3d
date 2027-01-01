@@ -10,6 +10,12 @@ import {serviceResults} from '../public/service-data.js';
 import {healthCategories,dutyLink,prettyHealthName,formatPhone,nearbyHealth,nearestHealthSummary} from '../public/health-data.js';
 import {nearestAirStation,formatAirSummary,formatPollenSummary,pollenCities} from '../public/env-data.js';
 import {shouldQueryNora,parseNoraItems} from '../public/nora.js';
+import {fixTtl,isPublished} from '../public/live-status.js';
+import {positions} from '../public/tracking.js';
+import {makeRun,publishedPosition} from '../public/services26.js';
+import {gpsMotion} from '../public/gps-motion.js';
+import {imprecise,mapImprecise} from '../public/map-position.js';
+import {parseEuskalmetAlerts} from '../public/weather-alerts.js';
 
 test('/api/health/(vg|bi|ss|ar) filtra DEA y farmacias por área y respeta Last-Modified',async()=>{
  const original=global.fetch;
@@ -262,4 +268,124 @@ test('api/index.js propaga parámetros de query en rewrites de Vercel para /api/
   assert.equal(body.results.length,1);
   assert.equal(body.results[0].name,'Eduardo Dato, 5')
  }finally{global.fetch=original}
+});
+
+test('Bilbao y Donostia: TTL real de Dbus/Metro Bilbao/CTB, holgura de Bizkaibus y velocidad GPS lenta',()=>{
+ assert.equal(fixTtl('Dbus'),300);
+ assert.equal(fixTtl('CTB · Bizkaibus'),180);
+ assert.equal(fixTtl('CTB · Metro Bilbao'),180);
+ assert.equal(fixTtl('Metro Bilbao'),180);
+ assert.equal(fixTtl('SIRI'),180);
+ assert.equal(fixTtl('Moveuskadi'),100);
+
+ const now=1800000000;
+ const dbusMap=positions('dbus',{header:{stamp:now-70},items:[{vehicle:{stamp:now-210,trip:{id:'d1',route:'R28'},pos:{lat:43.318,lon:-1.981}}}]},now);
+ assert.equal(dbusMap.size,1);
+ assert.equal(dbusMap.get('d1').source,'Dbus');
+ const mbMap=positions('metro_bilbao',{header:{stamp:now-40},items:[{vehicle:{stamp:now-130,trip:{id:'m1',route:'MB'},pos:{lat:43.263,lon:-2.935}}}]},now);
+ assert.equal(mbMap.size,1);
+ assert.equal(mbMap.get('m1').source,'Metro Bilbao');
+
+ const dbusRun={uid:'dbus|20270101|d1',op:'dbus',k:'28',path:[[0,0,0],[0,2000,2000]],stops:[{name:'A'},{name:'B'}],
+  points:[['a',0],['b',2000]],at:[0,0,2000,2000],times:[0,0,2000,2000],fix:{x:0,z:500,d:500,stamp:now-210,source:'Dbus'}};
+ const pub=publishedPosition(dbusRun,1000,now);
+ assert.ok(pub&&pub.gps&&isPublished(pub,now));
+ assert.equal(publishedPosition(dbusRun,1000,now+91),undefined);
+
+ const bizkaibusRaw={id:'b1',op:'bizkaibus',k:'A3247',route:'R_BIZ',date:'20270101',dest:'Aeropuerto',
+  path:[[0,0,0],[0,10000,10000]],stops:[{name:'A'},{name:'B'}],points:[['a',0],['b',10000]],times:[36000,36000,38000,38000]};
+ const bizNow=Date.parse('2027-01-01T09:10:00Z')/1000;
+ const bizFix=new Map([['b1',{x:0,z:6500,stamp:bizNow-20,route:'R_BIZ',source:'CTB · Bizkaibus'}]]);
+ const made=makeRun(bizkaibusRaw,'20270101',null,{bizkaibus:bizFix},bizNow);
+ assert.ok(made.fix,'Bizkaibus a ~5 km del punto teórico debe conservarse');
+
+ const m=gpsMotion({duration:12});
+ const path=[[0,0,0],[0,3000,3000]];
+ m.sample([{uid:'db',stamp:now-200,x:0,z:200,d:200,path,gps:true,provider:'Dbus'}],now);
+ const f2={uid:'db',stamp:now-80,x:0,z:800,d:800,path,gps:true,provider:'Dbus'};
+ m.sample([f2],now+4);
+ const moved=m.sample([f2],now+8)[0];
+ assert.ok(moved&&moved.animating&&moved.z>200&&moved.z<1100)
+});
+
+test('Botón de ubicación: mapImprecise acepta precisión Wi-Fi hasta 5 km sin romper imprecise ni abrir modal en error',()=>{
+ assert.equal(imprecise({accuracy:701}),true);
+ assert.equal(mapImprecise({accuracy:701}),false);
+ assert.equal(mapImprecise({accuracy:4500}),false);
+ assert.equal(mapImprecise({accuracy:5001}),true);
+ assert.equal(mapImprecise({accuracy:null}),true);
+ const mp=read('public/map-position.js','utf8');
+ assert.doesNotMatch(mp,/catch\(err\)\{[^}]*openBoard/);
+ const tw=read('public/travel-worker.js','utf8');
+ assert.match(tw,/staleIds/);
+});
+
+test('Euskalmet usa aud=met01.apikey, endpoints oficiales por zona y parsea alertForecastData',async()=>{
+ const futureDay=new Date(Date.now()+86400000).toISOString().slice(0,10).replaceAll('-','');
+ const sample=[
+  {
+   oid:`euskalmet/alerts/zones/BIZKAIA_COAST/forecast/at/${futureDay.slice(0,4)}/${futureDay.slice(4,6)}/${futureDay.slice(6)}/for/${futureDay}`,
+   zoneId:'BIZKAIA_COAST',
+   severity:'YELLOW',
+   items:{
+    cause:'WIND_ON_EXPOSED_ZONES',
+    descriptionByLang:{SPANISH:'Aviso amarillo por viento en zonas expuestas desde las 12 hasta las 20 hora local.'}
+   }
+  },
+  {zoneId:'TRANSITION',severity:'GREEN',items:{cause:'OTHER_CAUSES'}}
+ ];
+ const parsed=parseEuskalmetAlerts(sample);
+ assert.equal(parsed.length,1);
+ assert.equal(parsed[0].level,'amarillo');
+ assert.equal(parsed[0].event,'Viento en zonas expuestas');
+ assert.deepEqual(parsed[0].cities,['bi']);
+ assert.equal(parsed[0].source,'Euskalmet');
+ assert.equal(parsed[0].expires-parsed[0].onset,8*3600);
+
+ const {generateKeyPairSync,createVerify}=await import('node:crypto');
+ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+ const pemOneLine='"'+privateKey.export({type:'pkcs8',format:'pem'}).replace(/\n/g,'\\n')+'"';
+ const prevEnv={
+  key:process.env.EUSKALMET_PRIVATE_KEY,
+  email:process.env.EUSKALMET_EMAIL,
+  iss:process.env.EUSKALMET_ISS
+ };
+ const original=global.fetch;
+ try{
+  process.env.EUSKALMET_PRIVATE_KEY=pemOneLine;
+  process.env.EUSKALMET_EMAIL='test@example.com';
+  process.env.EUSKALMET_ISS='euskamugi3d';
+  let seenAuth='',seenUrl='';
+  global.fetch=async(url,opts)=>{
+   const s=String(url);
+   if(s.includes('api.euskadi.eus/euskalmet/alerts/zones/')){
+    seenAuth=opts?.headers?.Authorization||'';
+    seenUrl=s;
+    if(s.includes('/BIZKAIA_COAST/')&&s.endsWith('/for/'+futureDay))return Response.json(sample[0]);
+    return new Response(null,{status:404})
+   }
+   return new Response(null,{status:500})
+  };
+  const r=await edge.fetch(new Request('https://euskamugi3d.vercel.app/api/weather/alerts'));
+  assert.equal(r.status,200);
+  const body=await r.json();
+  assert.equal(body.source,'Euskalmet');
+  assert.equal(body.alerts.length,1);
+  assert.equal(body.alerts[0].event,'Viento en zonas expuestas');
+  assert.match(seenUrl,/\/euskalmet\/alerts\/zones\/[A-Z_]+\/forecast\/at\/\d{4}\/\d{2}\/\d{2}\/for\/\d{8}$/);
+  assert.ok(seenAuth.startsWith('Bearer '));
+  const [h,p,sig]=seenAuth.slice(7).split('.');
+  const header=JSON.parse(Buffer.from(h,'base64url').toString());
+  const claims=JSON.parse(Buffer.from(p,'base64url').toString());
+  assert.equal(header.alg,'RS256');
+  assert.equal(claims.aud,'met01.apikey');
+  assert.equal(claims.version,'1.0.0');
+  assert.equal(claims.email,'test@example.com');
+  assert.equal(createVerify('RSA-SHA256').update(h+'.'+p).verify(publicKey,sig,'base64url'),true)
+ }finally{
+  global.fetch=original;
+  if(prevEnv.key===undefined)delete process.env.EUSKALMET_PRIVATE_KEY;else process.env.EUSKALMET_PRIVATE_KEY=prevEnv.key;
+  if(prevEnv.email===undefined)delete process.env.EUSKALMET_EMAIL;else process.env.EUSKALMET_EMAIL=prevEnv.email;
+  if(prevEnv.iss===undefined)delete process.env.EUSKALMET_ISS;else process.env.EUSKALMET_ISS=prevEnv.iss
+ }
 });
