@@ -49,8 +49,10 @@ test('El recorrido independiente conserva intacto el servicio',()=>{
 test('Proyección de día y noche, fachadas locales y malla común',()=>{
  prepareCity(city);
  const scene=new T.Scene();insertLandmarks(city.models,scene);
- assert.equal(scene.children.length,1);assert.equal(city.models.length,11);
- assert.ok(scene.children[0].geometry.getAttribute('position').array.every(Number.isFinite));
+ // Walls and roofs share one mesh. Window panes use a second one that glows at night.
+ assert.equal(scene.children.length,2);
+ for(const mesh of scene.children){const p=mesh.geometry.getAttribute('position');for(let i=0;i<p.count;i++)assert.ok(Number.isFinite(p.getX(i)+p.getY(i)+p.getZ(i)))}
+ for(const id of ['catedral','nueva','sanmiguel','sanvicente','espana','parlamento','ajuria','europa','arquillos'])assert.ok(city.models.some(m=>m.id===id),id);
  let calls=0;
  const noop=(...a)=>{if(!a.every(v=>typeof v!=='number'||Number.isFinite(v)))throw Error('coordenada inválida');calls++};
  const ctx=new Proxy({addColorStop:noop,createLinearGradient(){return this},createRadialGradient(){return this}},{get(target,key){return target[key]||noop}});

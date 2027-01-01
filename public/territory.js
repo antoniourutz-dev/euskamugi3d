@@ -18,10 +18,12 @@ export function town(x,z){
  const lon=x/81740-2.675,lat=42.85-z/111100;
  return Object.keys(centres).find(k=>{const [w,s,e,n]=centres[k].box;return lon>w&&lon<e&&lat>s&&lat<n})
 }
-export function pin(c,name,lat,lon,sub,alias=''){
+export function pin(c,name,lat,lon,sub,alias='',ico){
  const [x,z]=project(lon,lat);
- return {c,name,x,z,sub:sub||centres[c].label,alias}
+ return {c,name,x,z,sub:sub||centres[c].label,alias,...(ico?{ico}:{})}
 }
+// Centre of the building in the map, already in projected metres.
+const spot=(c,name,x,z,sub,alias,ico)=>({c,name,x,z,sub,alias,ico});
 export const townCentre=c=>{const a=centres[c];return pin(c,a.label+' · '+a.place,a.lat,a.lon,'Centro · '+a.label,a.alias)};
 export const highlights=[
  pin('ar','Zalduspe · Estación de autobuses',43.063024,-2.481535,'Arrasate · Geltokia','mondragon bus'),
@@ -30,14 +32,30 @@ export const highlights=[
  pin('ss','Donostia · Estación de tren',43.3176961,-1.9767172,'Donostia · Atotxa','tren renfe adif norte atocha san sebastian'),
  pin('ss','Aeropuerto de San Sebastián',43.35699,-1.79319,'Hondarribia · EAS','avion aeropuerto donostia aireportua'),
  pin('bi','Bilbao Intermodal',43.26135,-2.9505,'Bilbao · Estación de autobuses','termibus san mames'),
- pin('bi','Museo Guggenheim',43.26844,-2.93354,'Bilbao · Abandoibarra','guggenheim museum'),
- pin('bi','San Mamés',43.2642,-2.94939,'Bilbao · Estadio','athletic futbol'),
- pin('bi','Torre Iberdrola',43.267975,-2.93867,'Bilbao · Abandoibarra'),
+ pin('bi','Museo Guggenheim',43.26844,-2.93354,'Bilbao · Abandoibarra','guggenheim museum','museum'),
+ pin('bi','San Mamés',43.2642,-2.94939,'Bilbao · Estadio','athletic futbol','stadium'),
+ pin('bi','Torre Iberdrola',43.267975,-2.93867,'Bilbao · Abandoibarra','iberdrola dorrea','tower'),
+ spot('bi','Teatro Arriaga',-20434,-45489,'Bilbao · Arriaga antzokia','opera','theatre'),
+ spot('bi','Azkuna Zentroa',-21425,-45522,'Bilbao · Indautxu','alhondiga alondegia','museum'),
+ spot('bi','Palacio Euskalduna',-22009,-46326,'Bilbao · Euskalduna jauregia','congresos musica opera','theatre'),
+ spot('bi','Zubizuri',-20670,-46248,'Bilbao · Campo Volantín','puente pasarela calatrava','bridge'),
+ spot('bi','Isozaki Atea',-20760,-46196,'Bilbao · Uribitarte','torres gemelas','tower'),
+ spot('bi','Basílica de Begoña',-19516,-45411,'Bilbao · Begoñako basilika','santuario amatxu','church'),
+ spot('bi','Catedral de Santiago',-20289,-45265,'Bilbao · Santiago katedrala','casco viejo siete calles','church'),
+ spot('bi','San Antón',-20205,-45053,'Bilbao · San Anton eliza','ribera','church'),
+ spot('bi','Puente Bizkaia',-27970,-52572,'Portugalete – Getxo · Bizkaia zubia','puente colgante vizcaya areeta las arenas','bridge'),
  pin('bi','Casco Viejo · Plaza Nueva',43.2592,-2.9226,'Bilbao · Alde Zaharra','plaza barria'),
  pin('ss','Estación de autobuses de Donostia',43.31624,-1.9774,'Donostia · Autobus geltokia','atocha atotxa san sebastian'),
  pin('ss','La Concha · Paseo',43.31687,-1.9869,'Donostia · Kontxa','san sebastian playa kontxa'),
- pin('ss','Kursaal',43.32433,-1.97894,'Donostia · Zurriola','san sebastian palacio congresos'),
- pin('ss','Estadio de Anoeta',43.30139,-1.97355,'Donostia · Reale Arena','real sociedad'),
+ pin('ss','Kursaal',43.32433,-1.97894,'Donostia · Zurriola','san sebastian palacio congresos','theatre'),
+ spot('ss','Catedral del Buen Pastor',56683,-51848,'Donostia · Artzain Onaren katedrala','san sebastian','church'),
+ spot('ss','Ayuntamiento de Donostia',56338,-52388,'Donostiako Udala','san sebastian casino udaletxea alderdi eder','palace'),
+ spot('ss','Teatro Victoria Eugenia',56731,-52506,'Donostia · Victoria Eugenia antzokia','san sebastian festival','theatre'),
+ spot('ss','Hotel María Cristina',56784,-52416,'Donostia · Maria Cristina hotela','san sebastian','palace'),
+ spot('ss','Santa María del Coro',56260,-52657,'Donostia · Parte Vieja','san sebastian basilica alde zaharra','church'),
+ spot('ss','San Vicente',56474,-52722,'Donostia · San Bizente eliza','san sebastian parte vieja','church'),
+ spot('ss','Castillo de la Mota',56079,-52777,'Donostia · Urgull','san sebastian motako gaztelua','castle'),
+ pin('ss','Estadio de Anoeta',43.30139,-1.97355,'Donostia · Reale Arena','real sociedad','stadium'),
  pin('vg','Estación de autobuses de Vitoria',42.85954,-2.68444,'Vitoria-Gasteiz · Euskaltzaindia','intermodal'),
  pin('vg','Estación de tren de Vitoria',42.84158,-2.67265,'Vitoria-Gasteiz · Dato','renfe adif')
 ];

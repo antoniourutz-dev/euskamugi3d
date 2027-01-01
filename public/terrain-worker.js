@@ -1,10 +1,11 @@
 import {model27,localGeometry} from './geometry27.js';
 import {terrainMap} from './ground.js';
+import {addUrban} from './urban.js';
 
 let city;
 self.onmessage=({data})=>{
  if(data.buffer){
-  city=localGeometry(model27(data.buffer),data.origin);
+  city=addUrban(localGeometry(model27(data.buffer),data.origin),data.extra,data.origin);
   city.bounds=true;city.backdrop=data.backdrop;
   return
  }

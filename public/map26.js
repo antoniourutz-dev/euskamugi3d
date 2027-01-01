@@ -15,6 +15,7 @@ import {esc} from './directory.js';
 import {icon} from './icons.js';
 const L=window.L;
 import {sceneData} from './geometry27.js';
+import {urbanData} from './urban.js';
 import {lineColor} from './network27.js';
 export const tint=l=>l.color||(l.k&&l.op&&!l.regional?lineColor(l.op,l.k):l.kind==='walk'?'#dceef6':l.regional?'#ffbf6b':l.type==='rail'||l.mode==='rail'?'#c3a9ff':l.type==='tram'||l.mode==='tram'?'#5adbbf':l.op==='dbus'?'#63e1c4':'#6dcaff');
 const ll=p=>Array.isArray(p)?[42.85-p[1]/111100,p[0]/81740-2.675]:[42.85-p.z/111100,p.x/81740-2.675];
@@ -280,8 +281,8 @@ export function chart({select,pick,chooseCity}){
    return
   }
   try{
-   const [module,city,bg]=await Promise.all([import('./sky26.js'),sceneData(c),landscape(c,townCentre(c))]);
-   city.backdrop=bg;
+   const [module,city,bg,extra]=await Promise.all([import('./sky26.js'),sceneData(c),landscape(c,townCentre(c)),urbanData(c)]);
+   city.backdrop=bg;city.extra=extra;
    if(n!==requested)return;
    if(city.buffer&&bg&&window.OffscreenCanvas&&window.createImageBitmap){
     try{city.terrainImage=await createImageBitmap(bg.map)}catch{}

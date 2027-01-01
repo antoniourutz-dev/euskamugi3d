@@ -59,6 +59,12 @@ export function cartography(cam,city,net,mob,custom=null){
  const hood=custom?city.labels:city.labels.filter(p=>districts.includes(p[2])).sort((a,b)=>districts.indexOf(a[2])-districts.indexOf(b[2]));
  const allStops=Object.values(net.stops).sort((a,b)=>priority(a)-priority(b));
  const scale=document.getElementById('scale');
+ // Landmark tags hang from the top of the model instead of its floor.
+ const roofs=(city.models||[]).map(m=>{let top=0;for(const f of m.faces)for(const p of f[1])if(p[1]>top&&Math.hypot(p[0]-m.x,p[2]-m.z)<9)top=p[1];return {x:m.x,z:m.z,top}}),crowns=new Map();
+ const crown=p=>{
+  if(!crowns.has(p)){let best=46,top=1.5;for(const r of roofs){const d=Math.hypot(r.x-p.x,r.z-p.z);if(d<best){best=d;top=r.top+1}}crowns.set(p,top)}
+  return crowns.get(p)
+ };
  function resize(){
   w=custom?over.clientWidth:innerWidth;h=custom?over.clientHeight:innerHeight;const dpr=Math.min(devicePixelRatio||1,2);
   for(const c of [ctx,ui]){c.canvas.width=w*dpr;c.canvas.height=h*dpr;c.setTransform(dpr,0,0,dpr,0,0)}
@@ -189,6 +195,10 @@ export function cartography(cam,city,net,mob,custom=null){
       hits.push({...v,rect:b});break
     }
   }
+  if(city.names){
+   const compactBoxes=boxes.concat(stops.map(p=>[p.x-p.r-1,p.y-p.r-1,p.r*2+2,p.r*2+2]));
+   city.names.draw(ui,w,h,compactBoxes,hits,compact)
+  }
  }
  function draw(fleet,occlusion){
   ui.clearRect(0,0,w,h);markers=[];hits=[];let slots={},compact=touch(),close=cam.ppm>1.2;
@@ -255,7 +265,7 @@ export function cartography(cam,city,net,mob,custom=null){
    if(img.complete&&img.naturalWidth)ui.drawImage(img,x-8,y-26,16,16);
    boxes.push(rect);if(!mob.itinerary)hits.push({key:'I'+p.id,signal:p,rect})
   }
-  if(!custom||custom.landmarks)localMarkers({ui,cam,boxes,hits,selected,route:mob.itinerary,sprites,places:custom?.landmarks});
+  if(!custom||custom.landmarks)localMarkers({ui,cam,boxes,hits,selected,route:mob.itinerary,sprites,places:custom?.landmarks,crown});
   const rank=m=>m.key===selected?.uid?-10:dim&&m.v.t.k===selected.k?-4:primary.includes(m.v.t.k)?0:2;
   markers.sort((a,b)=>rank(a)-rank(b)||a.key.localeCompare(b.key));
   const budget=labelBudget(w,h,cam.ppm),counts=new Map(),rest=[],first=[],seen=new Set();
@@ -325,7 +335,7 @@ export function cartography(cam,city,net,mob,custom=null){
   renderLabels(reserved);
  }
  function hit(x,y,wide=false,byRoute=false){
-   const b=hits.find(v=>blocked(x,y,0,0,[v.rect]));
+   const over=hits.filter(v=>blocked(x,y,0,0,[v.rect])),b=over.find(v=>!v.street),named=over.find(v=>v.street);
    if(b?.route||b?.v||b?.spot||b?.signal)return b;
    if(mob.itinerary)return null;
    const mobHit=mob.hit(x,y);if(mobHit)return mobHit;
@@ -335,7 +345,9 @@ export function cartography(cam,city,net,mob,custom=null){
     const d=Math.hypot(x-p.x,y-p.y);
     if(d<best){best=d;ans=p}
    }
-   if(ans||!byRoute||selected?.uid||selected?.service)return ans;
+   if(ans)return ans;
+   if(named&&!selected?.uid)return named;
+   if(!byRoute||selected?.uid||selected?.service)return ans;
    // Picking is a tap-only operation. Paths use CSS pixels, even on Retina screens.
    ctx.save();ctx.resetTransform();
    for(const width of [0,wide?15:8]){

@@ -171,3 +171,30 @@ En el mapa metropolitano se pueden combinar siete capas con las líneas de trans
 El proceso de compilación genera los paquetes de entrada desde los mismos calendarios que utiliza el planificador. Bilbao muestra las líneas de metro, el tramo común, el tranvía, C1, C2, C3 y los autobuses 77, 56 y 30. Donostia muestra el Topo T0 y T1, C1 y los autobuses 13, 28 y 5. El selector conserva los filtros de cada ciudad. Los enlaces con `lineas=principales`, `lineas=todas` o un grupo concreto se aplican temporalmente.
 
 La geometría y los horarios secundarios se cargan por operador al activar líneas. El planificador sigue consultando toda la red. Los mapas con WebGL2 y OffscreenCanvas preparan la textura de calles en segundo plano. Los navegadores sin estas funciones conservan el modo compatible.
+
+## Edificios, calles y monumentos
+
+`public/data/urban-*.json` completa los edificios que faltan en la base de OpenStreetMap y dibuja el suelo urbano. Hay dos procedencias y cada fila lleva su marca:
+
+- `c`: 3.195 volúmenes del Catastro de Álava incluidos en el atlas de la cabina. Solo en Vitoria-Gasteiz.
+- `e`: manzanas estimadas. Se levantan únicamente junto a portales de OSM que no tienen edificio, entre calles, aceras y zonas verdes. La altura es la mediana del entorno. Su contorno no es una medición.
+
+Portales sin edificio a menos de 9 m, antes y después:
+
+| Ciudad | Portales | Antes | Ahora |
+| --- | --- | --- | --- |
+| Vitoria-Gasteiz | 13.459 | 2.007 | 161 |
+| Bilbao y alrededores | 28.564 | 1.648 | 515 |
+| Donostia y alrededores | 28.226 | 489 | 265 |
+
+Con un extracto reciente de OSM conviene regenerar antes la base y comprobar los edificios definidos como relación, que son los que faltan. Después:
+
+```sh
+node scripts/urban-dump.mjs cache/urban
+python scripts/urban.py cache/urban public/data
+node --test scripts/urban-test.mjs
+```
+
+`public/data/names-*.json` contiene los ejes de las calles con nombre en las dos lenguas cuando constan. `public/street-names.js` los rotula sobre la calle, evita paradas, vehículos y paneles, y mantiene la posición al mover el mapa. Son datos derivados de OSM bajo ODbL 1.0.
+
+`public/monuments.js` levanta los edificios singulares sobre su planta de OSM. La planta, la orientación y la posición son reales. Las torres, las alturas y la decoración son interpretaciones low-poly. Las parroquias exentas sin modelo propio reciben una versión genérica. Las notas de `public/place-notes.js` proceden de las webs de turismo y patrimonio de Euskadi, los ayuntamientos y la UNESCO.

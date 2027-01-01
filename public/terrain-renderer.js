@@ -49,8 +49,8 @@ export function terrainRenderer(city){
    worker=new Worker(new URL('./terrain-worker.js',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>finish(data.id,data.bitmap);
    worker.onerror=worker.onmessageerror=fallback;
-   const {origin,buffer,terrainImage:map}=city;
-   worker.postMessage({origin,buffer,backdrop:map&&{...city.backdrop,map}},map?[buffer,map]:[buffer])
+   const {origin,buffer,extra,terrainImage:map}=city;
+   worker.postMessage({origin,buffer,extra,backdrop:map&&{...city.backdrop,map}},map?[buffer,map]:[buffer])
   }catch{fallback();city.terrainImage?.close()}
  }
  return {

@@ -2,6 +2,7 @@ import {operatorLive,updateRow,eta,planTime,status} from './link-live.js';
 import {local,board} from './realtime.js';
 import {esc,central,train} from './directory.js';
 import {icon,lineLabel} from './icons.js';
+import {noteOf} from './place-notes.js';
 const busSite='https://www.vitoria-gasteiz.org/wb021/was/we001Action.do?accion=cuadroMando&accionWe001=ficha&claveArea=1&claveTema=259&idioma=es';
 const railSite='https://www.adif.es/w/11208-vitoria-gasteiz';
 const airport='https://www.aena.es/es/vitoria/como-llegar/autobus.html';
@@ -64,8 +65,9 @@ export function interchange({hm,refresh}){
  }
  function panel(p,{mob,net,trips,now,sim}){
    const air=p.id==='air';
-   const head='<div class="frow">'+icon(p.ico,18)+(p.hub?'Conexión interurbana':'Destino')+'</div><h2>'+esc(p.name)+'</h2><small>'+esc(p.sub)+'</small>';
-   let body=air?'':routeButtons();
+   const note=noteOf(p.id);
+   const head='<div class="frow">'+icon(p.ico,18)+(p.hub?'Conexión interurbana':note?'Lugar emblemático':p.addresses?'Calle':'Destino')+'</div><h2>'+esc(p.name)+'</h2><small>'+esc(p.sub)+'</small>';
+   let body=(note?'<p class="placeNote">'+esc(note)+'</p>':'')+(air?'':routeButtons());
    if(p.id==='coach'||p.id==='rail')body+=display(p);
    if(air||p.id==='coach'){
     body+='<h3>Autobús del aeropuerto</h3><p>La Unión ajusta las salidas a los vuelos. Aena indica unos 15 min entre la estación y Foronda. Confirma la hora antes de salir.</p>'+access('Conexión con Foronda · Aena',airport);
@@ -80,7 +82,7 @@ export function interchange({hm,refresh}){
      const key=n.t.k+' '+n.t.dest;
      if(modes.has(key))continue;modes.add(key);
      const eta=Math.max(0,Math.ceil((n.eta-now)/60));
-     shows.push('<button class="entry" data-sid="'+esc(s.id)+'"><span class="stopBlock">'+esc(s.name)+'<small>'+Math.round(dist(p,s))+' m · '+esc(lineLabel(n.t.k))+' → '+esc(n.t.dest)+'</small></span><strong>'+(eta?eta+' min':'Ahora')+'</strong></button>');
+     shows.push('<button class="entry" data-sid="'+esc(s.id)+'"><span class="stopBlock">'+esc(s.name)+'<small>'+Math.round(dist(p,s))+' m · '+esc(lineLabel(n.t.k))+' → '+esc(n.t.dest)+'</small></span><strong>'+(eta>=60?hm(n.eta):eta?eta+' min':'Ahora')+'</strong></button>');
      if(shows.length===5)break
     }
     if(shows.length)body+='<h3>Conexiones urbanas</h3><small>En línea recta · '+(sim?'Simulación':'Próximos pasos')+'</small>'+shows.join('');

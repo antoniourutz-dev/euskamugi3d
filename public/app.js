@@ -22,6 +22,8 @@ import {interchange,routeButtons} from './hubs.js';
 import {assistant} from './assistant.js';
 import {restrict,disruptions} from './context.js';
 import {prepareCity} from './architecture.js';
+import {addUrban,urbanData} from './urban.js';
+import {streetNames,loadStreetNames} from './street-names.js';
 let plan,dir,hubs,placesData,advisor;
 let mob,mobTab=false,lastDetails='',lastHead='';
 const $=id=>document.getElementById(id);
@@ -195,8 +197,13 @@ function focusLine(k){
  const dist=f*Math.max((b-a)*1.13/Math.max(300,room),(d-c)*1.07/Math.max(270,innerHeight*(compact()?.52:.73)));
  cam.move({x:(a+b)/2,z:(c+d)/2+(d-c)*.07,tilt:32,yaw:0,dist:clamp(dist,950,16200),...off})
 }
-function select(item){if(item.route)focusLine(item.route);else if(item.signal)advisor.focus(item.signal);else if(item.spot)spot(item.spot);else if(item.place)place(item.place);else if(item.v)track(item.v);else station(item.sid)}
+function streetCard(row){
+ const id=dir.street(row.name,row.other);
+ if(id)spot(id);else tell(row.name+(row.other?' · '+row.other:''))
+}
+function select(item){if(item.street)streetCard(item.street);else if(item.route)focusLine(item.route);else if(item.signal)advisor.focus(item.signal);else if(item.spot)spot(item.spot);else if(item.place)place(item.place);else if(item.v)track(item.v);else station(item.sid)}
 function describe(item){
+ if(item.street)return item.street.name+(item.street.other?' · '+item.street.other:'');
  if(item.route)return lineLabel(item.route)+' · Ver recorrido';
  if(item.signal)return item.signal.name;
  if(item.spot)return dir.get(item.spot)?.name||'';
@@ -307,7 +314,7 @@ function useDay(d){
 function setCount(s){s.textContent=counts[s.dataset.count]?counts[s.dataset.count]+' viajes':'Sin servicio en esta fecha'}
 function arrivals(eta){
  const remaining=eta-now;
- return remaining<20?'Ahora':remaining<60?Math.ceil(remaining)+' s':Math.ceil(remaining/60)+' min'
+ return remaining>=3600?hm(eta):remaining<20?'Ahora':remaining<60?Math.ceil(remaining)+' s':Math.ceil(remaining/60)+' min'
 }
 function tripRow(t,eta,delay,label,stop){
  const on=allFleet.find(v=>v.t.uid===t.uid);
@@ -422,7 +429,7 @@ function info(){
  '<h3>Movilidad</h3><p>El Ayuntamiento de Vitoria-Gasteiz proporciona <a href="https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0202" target="_blank" rel="noopener">cámaras</a> y <a href="https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0026" target="_blank" rel="noopener">aforos</a> (CC BY 4.0), además de la ocupación de los parkings. La disponibilidad de MugiBIKE procede de Fifteen (GBFS). Las paradas de taxi, los aparcabicis y las vías ciclistas se han extraído de OpenStreetMap. Su cobertura puede ser parcial.</p>'+
  '<h3>Asistente de movilidad</h3><p>Se compara cuánto tardarías en cada alternativa, cuánto caminarías y el margen para el transbordo. La previsión horaria de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> o de <a href="https://www.aemet.es/es/eltiempo/prediccion/municipios/horas/vitoria-gasteiz-id01059" target="_blank" rel="noopener">AEMET</a> se cruza con la hora de cada tramo. Si falta, la luz se calcula con el calendario solar de Vitoria.</p><p>Se consultan los cortes municipales, los sucesos de Trafikoa, los avisos de Moveuskadi, Kulturklik y una selección de eventos deportivos y festivos. Las banderas indican eventos y los triángulos, incidencias. Las horas de afluencia son aproximadas. El mapa conserva las geometrías habituales durante los desvíos y descarta las paradas con suspensión identificada.</p>'+
  '<h3>Cómo llegar</h3><p>El itinerario se calcula en este dispositivo con calles y portales de OpenStreetMap. Las caminatas se estiman a 4,75 km/h. En bici se aplican ritmos diferentes según la vía. Los tramos a pie se dibujan a puntos. Se buscan conexiones de hasta un transbordo, con 45 s para embarcar y 90 s para cambiar de línea, además de la caminata. No se comprueba la accesibilidad de vehículos, obras ni ascensores. <a href="/data/streets.json" target="_blank">Red peatonal y ciclista</a> y <a href="/data/places.json" target="_blank">callejero</a> bajo ODbL 1.0.</p><p><a href="/conexiones.html">Conexiones</a> reúne La Unión, Alavabus, Lurraldebus, el panel municipal y los horarios con ajustes disponibles de <a href="https://data.renfe.com/dataset/horarios-de-alta-velocidad-larga-distancia-y-media-distancia" target="_blank" rel="noopener">Renfe</a>. Conexión con Foronda según Aena. Confirma los enlaces con el operador.</p>'+
- '<h3>La ciudad en 3D</h3><p>Elige una parada y toca «Acercar» para ver el andén. Las alturas combinan datos del Catastro de Álava y estimaciones. Las fachadas, las personas y el mobiliario son ilustrativos.</p><h3>Créditos</h3><p><a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Gobierno Vasco · Moveuskadi</a>, Euskotren y TUVISA. Visor independiente. Las previsiones pueden variar.</p>'+
+ '<h3>La ciudad en 3D</h3><p>Elige una parada y toca «Acercar» para ver el andén. Las alturas y los edificios que faltan en OpenStreetMap combinan datos del Catastro de Álava y estimaciones. Algunas manzanas se han deducido de sus portales. Los monumentos respetan la planta real y su decoración es una interpretación. Las fachadas, las personas y el mobiliario son ilustrativos.</p><p>Toca el nombre de una calle o de un monumento para abrir su ficha. Las calles largas alternan el nombre en castellano y en euskera.</p><h3>Créditos</h3><p><a href="https://opendata.euskadi.eus/catalogo/-/moveuskadi-datos-de-la-red-de-transporte-publico-de-euskadi-operadores-horarios-paradas-calendario-tarifas-etc/" target="_blank" rel="noopener">Gobierno Vasco · Moveuskadi</a>, Euskotren y TUVISA. Visor independiente. Las previsiones pueden variar.</p>'+
  '<p>Relieve adaptado de Mapzen Terrain Tiles. EU-DEM, información de Copernicus financiada por la Unión Europea. GMTED2010 y SRTM del USGS. ETOPO1 de NOAA.</p><p>Cartografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap y colaboradores</a> vía Geofabrik. <a href="/data/city.json" target="_blank">Base derivada ODbL 1.0</a>. Las alturas sin cota se han estimado. <a href="/lib/three-LICENSE.txt" target="_blank">Three.js</a>, <a href="/lib/fflate-LICENSE.txt" target="_blank">fflate</a> y <a href="/lib/manrope-LICENSE.txt" target="_blank">Manrope</a>.</p><button class="action" data-help="1">Ver controles</button>')
 }
 function help(){
@@ -624,8 +631,8 @@ async function init(){
  // upgrade or a slow font must not keep the map behind the loading screen.
  const cached=Promise.race([cache(true),new Promise(resolve=>setTimeout(resolve,2400,null))]);
  document.fonts.load('800 14px Manrope').then(dirty).catch(()=>{});
- const [base,stored,c,m,db]=await Promise.all([data('network'),cached,data('city'),data('mobility'),data('places')]);
- city=c;prepareCity(city);net=stored?.day>base.day?stored:base;
+ const [base,stored,c,m,db,extra]=await Promise.all([data('network'),cached,data('city'),data('mobility'),data('places'),urbanData('vg')]);
+ city=c;prepareCity(city);addUrban(city,extra);net=stored?.day>base.day?stored:base;
  filter=new Set(Object.keys(net.lines));
  city.backdrop=await Promise.race([surroundings,new Promise(r=>setTimeout(r,600))]);
  try{
@@ -646,6 +653,7 @@ async function init(){
  now=actual.time;bind();updateOffset();
  if(preset==='urban')expandFamily('urban',true);
  poll();mob.tick();refreshCalendar(actual.day);
+ loadStreetNames('vg').then(names=>{if(names){city.names=streetNames(cam,names);dirty()}});
  const link=readPlan(location.hash,dir);
  if(link){
   const out=link.dir==='salidas';

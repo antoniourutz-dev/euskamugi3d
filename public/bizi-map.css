@@ -234,3 +234,5 @@ button:focus-visible,a:focus-visible{outline:3px solid #117fac;outline-offset:2p
 #legend .tramForecast{background:#f7b347;border:2px solid #a95d16}
 #modes .liveStatus[data-state="forecast"]{background:#fff1c8;color:#82500d;border-color:#f0d48d}
 .liveStatus[data-state="forecast"] i{background:#bd701b;box-shadow:0 0 0 4px #f4c57855}
+
+:is(#detail,#urbanSelection) .placeNote{margin:2px 0 14px;padding:11px 14px;border-radius:14px;background:#fff6e0;border:1px solid #f3e2b6;color:#4d4630;font-size:.9rem;line-height:1.5}

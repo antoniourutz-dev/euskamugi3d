@@ -7,7 +7,7 @@ function key(request){
  if(paths.has(path))return path
 }
 // Larger optional timetables and street indexes are cached when first requested.
-const optional=path=>/^\/data\/(?:services-|area-|zone-|walk-|search-|streets\.|cab22)/.test(path);
+const optional=path=>/^\/data\/(?:services-|area-|zone-|walk-|search-|streets\.|cab22|names-)/.test(path);
 async function prepare(){
  const cache=await caches.open(id),queue=[...paths].filter(path=>!optional(path));
  async function fill(){

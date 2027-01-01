@@ -151,7 +151,7 @@ export function cameraSystem(canvas,city,net,invalidate){
  function light(skyData){
    lastLight=skyData;
    const {light,phase,clouds,gold}=lighting(skyData);
-   skyLevel=light;
+   skyLevel=light;glow?.(light);
    if(!renderer){
     canvas.style.filter='brightness('+(.33+light*.69)+') sepia('+(.23*gold)+') saturate('+(1.08-light*.19)+')';
     return
@@ -172,7 +172,7 @@ export function cameraSystem(canvas,city,net,invalidate){
  const span=city.bounds?Math.max(east-west,south-north)+4900:size;
  const maxDist=city.bounds?235000:17500;
  const camera=new T.PerspectiveCamera(39,1,1,city.bounds?360000:36000),scene=new T.Scene();
- let animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1;
+ let glow,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1;
  const mat=new T.Matrix4();
  const state={x:0,z:0,dist:4650,tilt:43,yaw:0,ox:0,oy:0,panX:0,panY:0};
  let target={...state};
@@ -213,7 +213,7 @@ export function cameraSystem(canvas,city,net,invalidate){
   shadow=new T.Mesh(new T.PlaneGeometry(135,135),new T.ShadowMaterial({opacity:.295,color:0x122c53,depthWrite:false}));
   shadow.rotation.x=-PI/2;shadow.receiveShadow=true;shadow.frustumCulled=false;shadow.renderOrder=4;
   scene.add(sky,sun,sun.target,shadow);
-  vegetation(city,scene,+net.day.slice(4,6));insertLandmarks(city.models,scene);drawFleet=net.regional?{render(){}}:streetScene(scene,net,inView,city)
+  vegetation(city,scene,+net.day.slice(4,6));glow=insertLandmarks(city.models,scene);illuminate();drawFleet=net.regional?{render(){}}:streetScene(scene,net,inView,city)
  }catch(err){
   if(renderer){tiles?.dispose();throw err}
   city.terrainImage?.close();
@@ -387,5 +387,5 @@ export function cameraSystem(canvas,city,net,invalidate){
   scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();for(const m of [o.material].flat())if(m){m.map?.dispose();m.dispose?.()}});
   sun.shadow?.dispose();buildingFocus?.mask.dispose();renderer?.dispose()
  }
- return {ready,dispose,light,setClock(t){animationTime=t},streetLayer,network(n){drawFleet?.network(n)},resize,update,project,groundAt,state,target,hold,move,shift,zoom,render,animate,three:!!renderer,get ppm(){return scaleH/state.dist}}
+ return {ready,dispose,light,setClock(t){animationTime=t},streetLayer,network(n){drawFleet?.network(n)},resize,update,project,groundAt,state,target,hold,move,shift,zoom,render,animate,three:!!renderer,get level(){return skyLevel},get ppm(){return scaleH/state.dist}}
 }

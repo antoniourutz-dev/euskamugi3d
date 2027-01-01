@@ -8,6 +8,9 @@ import {mapGestures} from './map-gestures.js';
 import {tripOverlay} from './trip29.js';
 import {placePins} from './pins28.js';
 import {prepareCity,landmarks3D} from './architecture.js';
+import {monuments} from './monuments.js';
+import {addUrban} from './urban.js';
+import {streetNames,loadStreetNames} from './street-names.js';
 import {cameraSystem} from './city.js';
 import {cartography} from './overlay.js';
 import {sunlight} from './context.js';
@@ -47,7 +50,9 @@ function localModel(city,c,origin){
     if(Math.abs((x+X)/2-m.x)<2&&Math.abs((z+Z)/2-m.z)<2)return false
    }
    return true
-  })
+  });
+  city.models.push(...monuments(c,city,origin));
+  addUrban(city,city.extra,origin)
  }
  city.labels=townPoints(c).map(p=>[p.x,p.z,p.name.split(' · ')[0]])
   .concat(city.labels).map(([x,z,n])=>[x-ox,z-oz,n])
@@ -58,6 +63,7 @@ export function skyView(c,city,select){
  localModel(city,c,origin);
  const ground=document.getElementById('ground'),canvas=document.getElementById('fleetCanvas'),layer=document.getElementById('trackCanvas');
  const cam=cameraSystem(ground,city,{day:local().day,lines:{},stops:{},patterns:[],paths:[]},()=>draw(true)),ctrl=new AbortController();
+ loadStreetNames(c).then(names=>{if(names&&!ctrl.signal.aborted){city.names=streetNames(cam,names,origin);draw(true)}});
  const mixed={
   mapLines(){},
   hit(x,y){const place=frame.mobility&&pins?.hit(x,y);return place?{place}:null},
@@ -74,7 +80,7 @@ export function skyView(c,city,select){
  const relative=p=>({x:p.x-origin.x,z:p.z-origin.z});
  const places=highlights.filter(p=>p.c===c).map(p=>{
   const id=p.name.includes('Intermodal')||p.name.includes('autobuses')?'coach':p.name.includes('tren')?'rail':p.name.startsWith('Aeropuerto')?'air':'';
-  return {...p,...relative(p),id:id||p.name,hub:!!id,short:({coach:'Est. de autobuses',rail:'Est. de tren',air:'Aeropuerto'})[id]||p.name.split(' · ')[0],ico:({coach:'bus',rail:'rail',air:'plane'})[id]||'pin',point:p}
+  return {...p,...relative(p),id:id||p.name,hub:!!id,short:({coach:'Est. de autobuses',rail:'Est. de tren',air:'Aeropuerto'})[id]||p.name.split(' · ')[0],ico:({coach:'bus',rail:'rail',air:'plane'})[id]||p.ico||'pin',point:p}
  });
  let net,reference,chart,colors={},enabled=new Set(),choice,frame={},W,H,dirty=true,wasMoving=false,raf,last=0,lightMinute;
  let resizePending=false;
@@ -232,6 +238,7 @@ export function skyView(c,city,select){
    }
    if(frame.journey){const l=trip.hit(x,y);if(l)showLeg(l);return}
    const h=frame.net?chart?.hit(x,y,touch,true):mixed.hit(x,y);
+   if(h?.street){const p=cam.groundAt(x,y);select({x:p.x+origin.x,z:p.z+origin.z,c,name:h.street.name,sub:h.street.other||'Calle',spot:'street'});return}
    if(h?.route){select({routeCode:h.route});return}
    if(h?.place){select(h.place);return}
    if(h?.spot){const place=places.find(t=>t.id===h.spot);if(place)select({...place.point,spot:place.id});return}

@@ -26,7 +26,7 @@ export function pathOnMap(ctx,cam,route){
  }
  ctx.restore()
 }
-export function localMarkers({ui,cam,boxes,hits,selected,route,sprites,places=landmarks}){
+export function localMarkers({ui,cam,boxes,hits,selected,route,sprites,places=landmarks,crown}){
  const small=innerWidth<761||innerHeight<511;
  const tags=route?[{x:route.legs[0].points[0][0],z:route.legs[0].points[0][1],short:'A',end:true},{x:route.legs.at(-1).points.at(-1)[0],z:route.legs.at(-1).points.at(-1)[1],short:'B',end:true}]:[...places];
  if(selected?.spot&&!tags.some(p=>p.id===selected.spot)&&selected.mapPoint)tags.unshift({...selected.mapPoint,short:selected.mapPoint.name.slice(0,30)});
@@ -42,8 +42,8 @@ export function localMarkers({ui,cam,boxes,hits,selected,route,sprites,places=la
  ui.save();ui.textBaseline='middle';ui.textAlign='left';ui.lineJoin='round';
  for(let item of tags){
    const isActive=item.id&&item.id===selected?.spot;
-   if(!item.stop&&!item.end&&!item.hub&&!isActive&&cam.ppm<(small?.66:.43))continue;
-   const pt=cam.project(item.x,item.z,1.5);
+   if(!item.stop&&!item.end&&!item.hub&&!isActive&&cam.ppm<(item.later?(small?1:.7):small?.66:.43))continue;
+   const pt=cam.project(item.x,item.z,item.end||item.stop||item.hub?1.5:crown?.(item)||1.5);
    if(pt.x<-10||pt.x>innerWidth+10||pt.y<0||pt.y>innerHeight||!pt.s)continue;
    const name=item.short,tint=item.stop?item.tint:item.end?name==='A'?mint:coral:item.hub?'#f4f7ff':'#bde3fa';
    ui.font='800 '+(item.end?14:small?11:12)+'px Manrope, sans-serif';
@@ -51,7 +51,7 @@ export function localMarkers({ui,cam,boxes,hits,selected,route,sprites,places=la
    const valid=([a,b,c,d])=>a>1&&b>1&&a+c<innerWidth-1&&b+d<innerHeight-1&&!boxes.some(([x,y,w,h])=>a<x+w+3&&a+c>x-3&&b<y+h+3&&b+d>y-3);
    let rect;
    for(let sign of item.id==='coach'?[-1,1]:[1,-1]){
-    for(let off of [[sign*(width/2+14),-21],[sign*(width/2+13),12],[0,-36],[0,36],[sign*(width/2+17),-52]]){
+    for(let off of [...(crown&&!item.end&&!item.stop&&!item.hub?[[0,-27]]:[]),[sign*(width/2+14),-21],[sign*(width/2+13),12],[0,-36],[0,36],[sign*(width/2+17),-52]]){
       const r=[Math.round(pt.x+off[0]-width*.5),Math.round(pt.y+off[1]-height*.5),width,height];
       if(valid(r)){rect=r;break}
     }
@@ -71,7 +71,7 @@ export function localMarkers({ui,cam,boxes,hits,selected,route,sprites,places=la
    if(!item.end&&sprite?.naturalWidth)ui.drawImage(sprite,x+(width===24?4:6),y+height/2-8,16,16);
    ui.fillStyle='#102139';
    if(item.end||width>24)ui.fillText(name,x+(item.end?8:26),y+height*.5+.6);
-   boxes.push(rect);if(item.id)hits.push({spot:item.id,rect});
+   boxes.push(rect);if(item.id)hits.push({spot:item.id,rect,label:name});
  }
  ui.restore()
 }

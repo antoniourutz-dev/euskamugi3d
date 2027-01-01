@@ -52,6 +52,17 @@ plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="m6 
 menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
 game:'<path d="M7 5c-3 0-4 3-5 10-.7 5 2.6 6 5 3l2-2h6l2 2c2.4 3 5.7 2 5-3-1-7-2-10-5-10Z"/><path d="M6 11h4m-2-2v4m7-1h.1m2.4-2.5h.1"/>',
 keyboard:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/>',
+church:'<path d="M12 2v5M10 4h4M12 7l5 5v10H7V12zM7 15H3v7h4m10-7h4v7h-4M10.5 22v-4a1.5 1.5 0 0 1 3 0v4"/>',
+palace:'<path d="m3 9 9-6 9 6zM4 21h16M6 9v9m4-9v9m4-9v9m4-9v9M4 18h16"/>',
+museum:'<rect x="3" y="4" width="18" height="14" rx="2"/><path d="m6 15 4-5 3 3.4 2-2.2 3 3.8M15.5 8h.1M8 22l4-4 4 4"/>',
+stadium:'<ellipse cx="12" cy="8" rx="9.5" ry="4.5"/><path d="M2.5 8v8c0 2.5 4.3 4.5 9.5 4.5s9.5-2 9.5-4.5V8M8 8h8"/>',
+health:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7.5v9M7.5 12h9"/>',
+shop:'<path d="M5 8h14l1.5 13h-17zM8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/>',
+theatre:'<path d="M4 4c5 2 11 2 16 0v8c0 5-4 8-8 9-4-1-8-4-8-9zM8 9.5h2m4 0h2M8.5 14c2 2 5 2 7 0"/>',
+bridge:'<path d="M2 17h20M4 21v-4m16 4v-4M3 17C6 5 18 5 21 17M8 10.5V17m4-8v8m4-6.5V17"/>',
+leaf:'<path d="M20 4C9 3 4 8 5 18c10 1 15-4 15-14ZM4 21c2-5 5-8 10-11"/>',
+castle:'<path d="M4 21V5h3v3h3V5h4v3h3V5h3v16zM10 21v-4a2 2 0 0 1 4 0v4"/>',
+tower:'<path d="M8 22V6l4-4 4 4v16M5 22h14M11 9h2m-2 4h2m-2 4h2"/>',
 pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
 };
 export function icon(name,size=20){return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>'}
@@ -60,7 +71,7 @@ export const lineLabel=k=>k==='A'||k==='B'?'BEI '+k:/^\d+$/.test(k)?'L'+k:k;
 export const type=k=>k.startsWith('TG')?'tram':'bus';
 export function makeSprites(){
  const sprites={};
- for(let kind of ['flag','warning','tram','bus','bike','taxi','camera','parking','secure','traffic','cycling','rail','plane','pin','walk']){
+ for(let kind of ['flag','warning','tram','bus','bike','taxi','camera','parking','secure','traffic','cycling','rail','plane','pin','walk','star','church','palace','museum','stadium','health','shop','theatre','bridge','leaf','castle','tower']){
   let img=new Image();
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(icon(kind,40).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll('currentColor','#071824').replace('1.85','2.3'));
   sprites[kind]=img

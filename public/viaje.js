@@ -19,6 +19,7 @@ import {hh,shortDay} from './enlace.js';
 import {project,dateStep} from './network.js';
 import {esc} from './directory.js';
 import {icon} from './icons.js';
+import {noteOf} from './place-notes.js';
 import {minutes} from './link-live.js';
 import {norm} from './regional.js';
 import {chart,tint} from './map26.js';
@@ -351,7 +352,7 @@ function sourceRows(status){
  <p>Tiempos a pie estimados. Comprueba los accesos, el andén y los billetes con el operador. Los transbordos no están garantizados.</p>
  <p>Posiciones de Bilbobus · <a href="https://data.ctb.eus/dataset/autobuses-bilbobus" target="_blank" rel="noopener">CTB y Ayuntamiento de Bilbao</a> (CC BY 4.0). PESA · <a href="https://nap.transportes.gob.es/ConjuntoDato/Detail/1032" target="_blank" rel="noopener">GTFS-RT y SIRI</a>.</p>
  <p>Relieve adaptado de <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>. EU-DEM, datos e información de Copernicus financiados por la Unión Europea. GMTED2010 y SRTM del USGS. ETOPO1 de NOAA.</p>
- <p>Cartografía y portales © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Las alturas del modelo 3D son aproximadas.</p></details>`
+ <p>Cartografía y portales © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Las alturas del modelo 3D son aproximadas. Algunas manzanas se han deducido de sus portales y los monumentos son interpretaciones sobre su planta real.</p></details>`
 }
 const chip=l=>`<span class="chip26" style="--tint:${tint(l)}">${icon(l.mode||l.type||'bus',16)}${esc(l.k)}</span>`;
 const exchanges=o=>!o.count?'A pie':o.count===1?'Directo':(o.count-1)+' transbordo'+(o.count===2?'':'s');
@@ -706,6 +707,7 @@ function selectObject(p){
  drawFleet(true)
 }
 let lastCard;
+const emblem=p=>highlights.some(h=>h.c===active&&h.name===p.name&&Math.hypot(h.x-p.x,h.z-p.z)<50)?noteOf(p.name):'';
 function showSelection(){
  const title=following?'Recentrar vehículo':'Centrar mapa';
  $('viewAll').setAttribute('aria-label',title);$('viewAll').title=title;
@@ -714,7 +716,7 @@ function showSelection(){
  const p=selected;
  let html;
  if(p.spot){
-  html='<h3>'+esc(p.name)+'</h3><small>'+esc(p.sub||codes[active])+'</small><button class="minor26" data-endpoint="origin">Salir desde aquí</button><button class="go26" data-endpoint="target">Cómo llegar</button>'
+  html='<h3>'+esc(p.name)+'</h3><small>'+esc(p.sub||codes[active])+'</small>'+(emblem(p)?'<p class="placeNote">'+esc(emblem(p))+'</p>':'')+'<button class="minor26" data-endpoint="origin">Salir desde aquí</button><button class="go26" data-endpoint="target">Cómo llegar</button>'
  }else if(p.uid){
   const v=vehicles.find(v=>v.uid===p.uid&&isPublished(v));
   html='<div class="fleetHeading">'+chip(p)+`<h3>Hacia ${esc(p.dest)}</h3></div>`+

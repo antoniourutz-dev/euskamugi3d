@@ -4,18 +4,34 @@ const special=[
  ['coach',-772,-1060,'Estación de autobuses','Plaza de Euskaltzaindia · Interurbanos','bus','autobus geltokia intermodal bus estación autocares alavabus alsa estación de buses','Est. de autobuses'],
  ['rail',192,936,'Estación de tren','Calle Eduardo Dato · Vitoria-Gasteiz','rail','tren trenes ferrocarril renfe adif geltokia tren geltokia trenbidea estación de ferrocarril','Est. de tren'],
  ['air',-4577,-3773,'Aeropuerto de Foronda','Vitoria-Gasteiz · VIT','plane','avión vuelos aireportua aeropuerto de vitoria','Foronda'],
- ['white',143,374,'Plaza de la Virgen Blanca','Centro · Andre Maria Zuriaren plaza','pin','plaza virgen blanca casco viejo alde zaharra','Virgen Blanca'],
- ['hua',-1223,-532,'HUA Txagorritxu','Hospital Universitario Araba','pin','txago hospital de txagorritxu ospitalea','Txagorritxu'],
- ['santiago',655,386,'HUA Santiago','Hospital Universitario Araba','pin','hospital de santiago ospitalea','HUA Santiago'],
- ['mendi',-1090,1412,'Estadio de Mendizorrotza','Deportivo Alavés','pin','mendi campo de fútbol mendizorroza','Mendizorrotza'],
- ['buesa',2726,-1563,'Fernando Buesa Arena','Zurbano · Baskonia','pin','buesa estadio pabellon','Buesa Arena'],
- ['boulevard',508,-1320,'El Boulevard','Centro comercial · Zaramaga','pin','bulevar','El Boulevard'],
- ['campus',108,1320,'Campus de Álava','Biblioteca · UPV/EHU','pin','universidad unibertsitatea biblioteca','UPV/EHU'],
- ['nueva',-170,512,'Catedral Nueva','María Inmaculada · Lovaina','pin','katedrala berria catedral de maria inmaculada','Catedral Nueva'],
- ['arquillos',230,324,'Los Arquillos','Casco Viejo · Arkupea','pin','arkupea los arquillos','Los Arquillos'],
- ['catedral',205,-87,'Catedral de Santa María','Casco Viejo · Alde Zaharra','pin','catedral vieja katedrala','Santa María'],
+ ['white',143,374,'Plaza de la Virgen Blanca','Centro · Andre Maria Zuriaren plaza','star','plaza virgen blanca casco viejo alde zaharra','Virgen Blanca'],
+ ['hua',-1223,-532,'HUA Txagorritxu','Hospital Universitario Araba','health','txago hospital de txagorritxu ospitalea','Txagorritxu'],
+ ['santiago',655,386,'HUA Santiago','Hospital Universitario Araba','health','hospital de santiago ospitalea','HUA Santiago'],
+ ['mendi',-1090,1412,'Estadio de Mendizorrotza','Deportivo Alavés','stadium','mendi campo de fútbol mendizorroza','Mendizorrotza'],
+ ['buesa',2726,-1563,'Fernando Buesa Arena','Zurbano · Baskonia','stadium','buesa estadio pabellon','Buesa Arena'],
+ ['boulevard',508,-1320,'El Boulevard','Centro comercial · Zaramaga','shop','bulevar','El Boulevard'],
+ ['campus',108,1320,'Campus de Álava','Biblioteca · UPV/EHU','museum','universidad unibertsitatea biblioteca','UPV/EHU'],
+ ['nueva',-170,512,'Catedral Nueva','María Inmaculada · Lovaina','church','katedrala berria catedral de maria inmaculada','Catedral Nueva'],
+ ['arquillos',230,324,'Los Arquillos','Casco Viejo · Arkupea','palace','arkupea los arquillos','Los Arquillos'],
+ ['catedral',205,-87,'Catedral de Santa María','Casco Viejo · Alde Zaharra','church','catedral vieja katedrala','Santa María'],
+ ['sanmiguel',176,292,'Iglesia de San Miguel','Casco Viejo · San Migel eliza','church','san miguel arcangel eliza','San Miguel'],
+ ['espana',208,392,'Plaza de España','Plaza Nueva · Espainia plaza','palace','plaza nueva berria ayuntamiento udaletxea','Plaza de España'],
+ ['parlamento',-24,537,'Parlamento Vasco','Eusko Legebiltzarra','palace','legebiltzarra','Parlamento Vasco'],
+ ['artium',577,74,'Artium Museoa','Museo de Arte Contemporáneo del País Vasco','museum','arte contemporaneo museo','Artium'],
+ ['sanpedro',12,189,'Iglesia de San Pedro','Casco Viejo · San Pedro eliza','church','san pedro apostol eliza','San Pedro'],
+ ['sanvicente',288,252,'Iglesia de San Vicente','Casco Viejo · San Bizente eliza','church','san vicente martir eliza torre','San Vicente'],
+ ['ajuria',-324,1013,'Ajuria Enea','Residencia del lehendakari','palace','lehendakaritza palacio','Ajuria Enea'],
+ ['europa',-514,-236,'Palacio Europa','Europa biltzar jauregia','palace','congresos biltzar europa jauregia','Palacio Europa'],
+ ['bibat',321,46,'Bibat','Arqueología y Fournier de Naipes','museum','museo arqueologia naipes karta bendaña','Bibat'],
+ ['montehermoso',196,156,'Montehermoso','Centro cultural · Casco Viejo','palace','montehermoso kulturunea palacio','Montehermoso'],
+ ['portalon',143,-160,'El Portalón','Casco Viejo','palace','casa mercaderes portaloia','El Portalón'],
+ ['bellasartes',-386,913,'Museo de Bellas Artes','Arte Ederren museoa','museum','bellas artes palacio augustin zulueta','Bellas Artes'],
+ ['armentia',-2214,1876,'Basílica de Armentia','San Prudentzio basilika','church','san prudencio','Armentia'],
+ ['ataria',2675,-1143,'Ataria','Humedales de Salburua','leaf','salburua hezeguneak','Ataria'],
 ];
-export const landmarks=special.map(([id,x,z,name,sub,ico,alias,short],i)=>({id,x,z,name,sub,ico,alias,short,hub:i<3}));
+// These wait for a closer view, where the old town has room for their tags.
+const later=new Set(['sanpedro','sanvicente','bibat','montehermoso','portalon','arquillos','bellasartes','ajuria','ataria','sanmiguel']);
+export const landmarks=special.map(([id,x,z,name,sub,ico,alias,short],i)=>({id,x,z,name,sub,ico,alias,short,hub:i<3,...(later.has(id)?{later:true}:{})}));
 export const central=landmarks[0],train=landmarks[1];
 export const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]));
 const clean=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -66,6 +82,8 @@ export function directory(data,net,mob){
  function row(p,attr='data-spot'){
   return '<button class="item locationRow" '+attr+'="'+esc(p.id)+'"><i>'+icon(p.ico,18)+'</i><span>'+esc(p.name)+'<small>'+esc(p.sub)+'</small></span>'+icon('right',14)+'</button>'
  }
- return {get:id=>records.get(id)||recent.get(id),row,search}
+ const streets=new Map();
+ for(const p of records.values())if(p.addresses)for(const n of [p.name,p.alias])if(n&&!streets.has(clean(n)))streets.set(clean(n),p.id);
+ return {get:id=>records.get(id)||recent.get(id),row,search,street:(...names)=>names.map(n=>streets.get(clean(n||''))).find(Boolean)}
 }
 

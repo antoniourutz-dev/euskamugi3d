@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js';
+import {monuments,PANE} from './monuments.js';
 export const season=m=>m===12||m<=2?['#59817b','#758b75','#a68161','#597c73']:m<=5?['#6d9e64','#8fb552','#43896d','#759e51']:m<=8?['#417f60','#477960','#629454','#88a95b']:['#b2783f','#bc5736','#d69639','#68824e'];
 // Convex faces shared by the GPU, map fallback and cab, in local metres.
 export function landmarks3D(region,origin){
@@ -104,39 +105,10 @@ export function landmarks3D(region,origin){
   for(let t of [-1,1]){box(64*s,46*t,1.2,1.2,16,13,iron);box(64*s,46*t,11,2,29,3,'#fff7c0',white)}
  }
  box(0,0,.5,68,.51,.1,white);round(0,0,9,9,.53,.1,white,white);round(0,0,8.5,8.5,.64,.1,'#448954','#448954');
- for(let old of [true,false]){
-  if(old)site('catedral',205,-87,-.59,52);else site('nueva',-170,512,-.25,69);
-  const x=old?29:48,roof=old?tile:'#60727a';
-  box(0,0,x*2,30,0,17,limestone,sand);box(0,0,x*2,15,16,10,limestone);gable(0,0,x*2+1,17,26,9,roof);
-  box(9,0,19,45,0,21,limestone,roof);
-  for(let z of [-1,1])for(let a=-x+3;a<x;a+=7){
-   box(a,15*z,1.55,3.2,0,18,sand,limestone);box(a,7.6*z,2.5,.6,18,6,glass);
-   if(!old)round(a,15*z,1.4,1.4,18,5,limestone,limestone,.01,4)
-  }
-  round(x,0,13,15,0,18,limestone,roof,1,10);round(x,0,12,13,18,9,roof,roof,.37,10);
-  if(old){
-   box(-x+3,-6,12,12,0,32,limestone);
-   for(let h of [32,40]){
-    round(-x+3,-6,6,6,h,8,[sand,glass],limestone,.94,8);round(-x+3,-6,7,7,h+7,1,limestone,limestone,1,8)
-   }
-   round(-x+3,-6,6,6,48,9,iron,iron,.03,8);cross(-x+3,-6,56)
-  }else{
-   for(let z of [-1,1])box(-x+3,12*z,10,10,0,26,limestone,sand);
-   cross(-x+5,0,34)
-  }
- }
  site('white',137,381,.27,20);
  round(0,0,9,9,0,1.5,sand,limestone,.91,12);round(0,0,5,5,1.5,3,sand,limestone,.84,8);
  round(0,0,3,3,4,8,limestone,limestone,.6,8);round(0,0,1.7,1.7,12,4,'#47645c',iron,.45,6);
  for(let s of [-1,1])round(4*s,0,1.8,1.9,3,3.5,'#47645c',iron,.5,6);
- site('arquillos',242,321,.2,48);
- for(let s of [-1,1]){
-  box(s*21,0,36,13,6,10,limestone);gable(21*s,0,38,15,16,4,tile);
-  for(let i=0;i<=6;i++){
-   const x=(3+i*6)*s;box(x,0,1.6,12,0,6,sand);
-   if(i<6)for(let y of [8,12])box(x+3*s,6.51,2,1,y,2.7,glass)
-  }
- }
  site('coach',-814,-995,.22,103);box(0,0,116,85,0,6,glass,iron);
  for(let i=0;i<6;i++)box(0,-40+i*16,122,14,6,1.5,white,'#9bafbf');
  box(0,-47,98,15,0,10,glass,white);box(0,-54,98,2,6,1.6,'#49b6a2');
@@ -171,26 +143,33 @@ export function landmarks3D(region,origin){
 export function prepareCity(city){
  city.footprints=city.b;
  city.models=landmarks3D();
- const replaced=[[-170,512,36],[205,-87,36],[2725,-1562,10],[-814,-995,10],[193,944,16],[-1187,-585,27],[666,379,19],[559,-1340,9]];
+ const replaced=[[2725,-1562,10],[-814,-995,10],[193,944,16],[-1187,-585,27],[666,379,19],[559,-1340,9]];
  city.b=city.b.filter(b=>{
    const checks=replaced.filter(([x,z,h])=>h===b[0]&&Math.hypot(x-b[1],z-b[2])<235);if(!checks.length)return true;
    const xs=[],zs=[];for(let i=1;i<b.length;i+=2){xs.push(b[i]);zs.push(b[i+1])}
    const x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
    return !checks.some(([u,v])=>Math.abs(u-x)<2&&Math.abs(v-z)<2)
- })
+ });
+ city.models.push(...monuments('vg',city))
 }
+// Window panes live in an unlit mesh of their own, so they can glow at night.
 export function insertLandmarks(models,scene){
- const pos=[],rgb=[],tint=new T.Color();
+ const groups=[[],[]],tint=new T.Color();
  for(const model of models)for(const [color,f] of model.faces){
-  tint.set(color);
-  for(let i=1;i<f.length-1;i++)for(let v of [f[0],f[i],f[i+1]]){
-   pos.push(...v);rgb.push(tint.r,tint.g,tint.b)
-  }
+  const pane=color===PANE,rows=groups[+pane];
+  if(!pane)tint.set(color);
+  for(let i=1;i<f.length-1;i++)for(let v of [f[0],f[i],f[i+1]])rows.push(...v,tint.r,tint.g,tint.b)
  }
- const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
- geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
- scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})))
+ const mesh=groups.map((rows,pane)=>{
+  if(!rows.length)return null;
+  const geo=new T.BufferGeometry(),data=new T.InterleavedBuffer(new Float32Array(rows),6);
+  geo.setAttribute('position',new T.InterleavedBufferAttribute(data,3,0));
+  if(!pane){geo.setAttribute('color',new T.InterleavedBufferAttribute(data,3,3));geo.computeVertexNormals()}
+  const mesh=new T.Mesh(geo,pane?new T.MeshBasicMaterial({color:PANE,side:T.DoubleSide}):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}));
+  mesh.castShadow=!pane;scene.add(mesh);return mesh
+ });
+ const lit=new T.Color('#ffcd78');
+ return light=>mesh[1]?.material.color.set(PANE).lerp(lit,Math.max(0,Math.min(1,(.5-light)*2.4)))
 }
 export function paintLandmarks(ctx,models,project,state,width,height){
  const tint=new T.Color();

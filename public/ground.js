@@ -1,5 +1,5 @@
-export const ground='#dae5c7',terrain=['','#a6d891','#70be85','#8cd47b','#4abaD3','#9ecfb1','#c4d2d4','#d4d7c7','#f7d693'];
-export const size=15000;
+export const ground='#dae5c7',terrain=['','#a6d891','#70be85','#8cd47b','#4abaD3','#9ecfb1','#c4d2d4','#f6ecd6','#f7d693'];
+export const size=15000,urbanGround='#ece2cd';
 export function streetColor(w,close=false){
  if(close&&w>=4)return w>=8?'#748c98':'#819aa3';
  if(close&&w>0)return '#f4e3bf';
@@ -39,9 +39,13 @@ export function terrainMap(city,res,ox=0,oz=0,span=size,existing){
  const region=list=>detail&&(city.bounds||street)?nearby(list,ox,oz,span/2+180):list;
  const roads=region(city.r);
  function outside(a,margin=250){
+  if(detail&&!a[0]&&margin===0)return boxOutside(a);
   if(!detail||Math.abs(a[1]-ox)<=span/2+margin&&Math.abs(a[2]-oz)<=span/2+margin)return false;
   if(!city.bounds&&!street)return a[0]!==4&&a.length<120;
   // Include long segments crossing this tile even if no vertex falls inside.
+  return boxOutside(a,margin)
+ }
+ function boxOutside(a,margin=0){
   let w=Infinity,n=w,e=-w,s=e;
   for(let i=1;i<a.length;i+=2){w=Math.min(w,a[i]);n=Math.min(n,a[i+1]);e=Math.max(e,a[i]);s=Math.max(s,a[i+1])}
   return w>ox+span/2+margin||e<ox-span/2-margin||n>oz+span/2+margin||s<oz-span/2-margin
@@ -57,6 +61,12 @@ export function terrainMap(city,res,ox=0,oz=0,span=size,existing){
  function path(a,ox=0,oz=0){
   ctx.moveTo(a[1]+ox,a[2]+oz);
   for(let i=3;i<a.length;i+=2)ctx.lineTo(a[i]+ox,a[i+1]+oz);
+ }
+ // Paved ground below the built-up area, so parks and squares stand out.
+ for(const rings of city.urban||[]){
+  if(outside(rings[0],0))continue;
+  ctx.beginPath();for(const r of rings){path(r);ctx.closePath()}
+  ctx.fillStyle=urbanGround;ctx.fill('evenodd')
  }
  for(let a of region(city.a)){
   if(outside(a,750))continue;
