@@ -43,6 +43,7 @@ export const highlights=[
  spot('bi','Basílica de Begoña',-19516,-45411,'Bilbao · Begoñako basilika','santuario amatxu','church'),
  spot('bi','Catedral de Santiago',-20289,-45265,'Bilbao · Santiago katedrala','casco viejo siete calles','church'),
  spot('bi','San Antón',-20205,-45053,'Bilbao · San Anton eliza','ribera','church'),
+ spot('bi','Mercado de la Ribera',-20365,-45050,'Bilbao · Erriberako merkatua','casco viejo plaza abastos','palace'),
  spot('bi','Puente Bizkaia',-27970,-52572,'Portugalete – Getxo · Bizkaia zubia','puente colgante vizcaya areeta las arenas','bridge'),
  pin('bi','Casco Viejo · Plaza Nueva',43.2592,-2.9226,'Bilbao · Alde Zaharra','plaza barria'),
  pin('ss','Estación de autobuses de Donostia',43.31624,-1.9774,'Donostia · Autobus geltokia','atocha atotxa san sebastian'),
@@ -55,7 +56,10 @@ export const highlights=[
  spot('ss','Santa María del Coro',56260,-52657,'Donostia · Parte Vieja','san sebastian basilica alde zaharra','church'),
  spot('ss','San Vicente',56474,-52722,'Donostia · San Bizente eliza','san sebastian parte vieja','church'),
  spot('ss','Castillo de la Mota',56079,-52777,'Donostia · Urgull','san sebastian motako gaztelua','castle'),
- pin('ss','Estadio de Anoeta',43.30139,-1.97355,'Donostia · Reale Arena','real sociedad','stadium'),
+ pin('ss','Estadio de Anoeta',43.30139,-1.97355,'Donostia · Anoeta','real sociedad reale arena futbol','stadium'),
+ spot('ss','Palacio de Miramar',55310,-51630,'Donostia · Miramar jauregia','san sebastian miraconcha ondarreta','palace'),
+ spot('ss','Puente de María Cristina',56937,-51923,'Donostia · Maria Kristina zubia','san sebastian obeliscos urumea','bridge'),
+ spot('ss','Puente de la Zurriola',56810,-52608,'Donostia · Zurriolako zubia','san sebastian kursaal urumea gros','bridge'),
  pin('vg','Estación de autobuses de Vitoria',42.85954,-2.68444,'Vitoria-Gasteiz · Euskaltzaindia','intermodal'),
  pin('vg','Estación de tren de Vitoria',42.84158,-2.67265,'Vitoria-Gasteiz · Dato','renfe adif')
 ];

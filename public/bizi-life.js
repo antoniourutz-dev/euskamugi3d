@@ -1,5 +1,7 @@
 import {nearby,width} from './ground.js';
 import {along} from './network.js';
+import {clearance,room} from './clearance.js';
+import {planted} from './trees.js';
 const darkBeam='#174459';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const limit=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -24,10 +26,9 @@ export function localRows(rows,x,z,r){
 }
 // The seed and anchor of each object are fixed in map metres. Panning never
 // re-rolls a street, even when it crosses a spatial-index boundary.
+// Nothing is placed on rails, carriageways, water, walls or a mapped tree.
 export function pavement(city,x,z,r=153){
- const blocks=localRows(city.b,x,z,r+20);
- const valid=p=>!blocks.some(({a,w,n,e,s})=>p.x>w&&p.z>n&&p.x<e&&p.z<s&&inside(p,a));
- const roads=localRows(city.r,x,z,r+20),rows=[],edges=[];
+ const clear=clearance(city),tree=planted(city),roads=localRows(city.r,x,z,r+20),rows=[],edges=[];
  for(const {a} of roads){
   if(a[0]<1)continue;
   for(let i=3;i<a.length;i+=2){
@@ -38,13 +39,7 @@ export function pavement(city,x,z,r=153){
    edges.push({X,Z,dx:dx/len,dz:dz/len,len,start,span:width(a[0])*.5,walk:a[0]<4})
   }
  }
- function roadway(p){
-  return edges.some(({X,Z,dx,dz,span,walk,len})=>{
-   if(walk)return false;
-   const d=(p.x-X)*dx+(p.z-Z)*dz;
-   return d>-.5&&d<len+.5&&Math.abs((p.x-X)*dz-(p.z-Z)*dx)<span+.18
-  })
- }
+ const fits=(p,kind)=>clear.free(p.x,p.z,room[kind])&&!tree(p.x,p.z,kind==='person'?0:kind==='tree'?2.6:.8);
  for(const {X,Z,dx,dz,len,start,span,walk} of edges){
   const yaw=Math.atan2(dx,dz);
   if(len<9||walk&&len<18)continue;
@@ -53,25 +48,47 @@ export function pavement(city,x,z,r=153){
   for(let j=Math.max(0,Math.floor((start-r)/part));j<Math.min(step,Math.ceil((start+r)/part));j++){
    const k=seed+j*13,side=k%2?1:-1,d=(j+.5)*part;
    const at=(u,off)=>({x:X+dx*u+dz*off,z:Z+dz*u-dx*off,yaw});
-   const off=walk?side*(span*.58):side*(span+.98);
+   const off=walk?side*(span*.58):side*(span+1.32);
    const p=at(d,off);
    if(Math.hypot(p.x-x,p.z-z)>r)continue;
-   if(valid(p)&&!roadway(p)){
-    const range=Math.min(part*.34,5.2);
-    const safe=[-1,-.5,.5,1].every(f=>{const a=at(d+f*range,off);return valid(a)&&!roadway(a)});
-    rows.push({...p,k,kind:'person',dx,dz,range:safe?range:0})
+   if(fits(p,'person')){
+    // Each walker keeps to the stretch that stays clear in both directions.
+    const most=Math.min(part-2.2,11),reach=dir=>{let f=0;while(f+.7<=most&&d+dir*(f+.7)>.3&&d+dir*(f+.7)<len-.3&&fits(at(d+dir*(f+.7),off),'person'))f+=.7;return f};
+    const ahead=reach(1),back=reach(-1);
+    rows.push({...p,k,kind:'person',dx,dz,from:-back,range:ahead+back>2?ahead+back:0})
    }
    if(walk)continue;
-   const a=at(d,-side*(span+.97));
-   if(valid(a)&&!roadway(a))rows.push({...a,k,kind:['tree','lamp','tree','shrub','tree','bench','lamp'][k%7]})
+   const kind=['tree','lamp','tree','shrub','tree','bench','lamp'][k%7],a=at(d,-side*(span+.84));
+   if(fits(a,kind))rows.push({...a,k,kind})
   }
  }
  return rows
 }
+// There and back along the free stretch, with a pause to turn round at each end.
+export function stroll(p,phase){
+ const {k,range}=p;if(!range)return {x:p.x,z:p.z,yaw:p.yaw+(k%4)*1.57+Math.sin(phase*.5+k)*.25,stride:0};
+ const speed=.92+k%5*.07,walk=range/speed,rest=1.5+k%3*.7,cycle=2*(walk+rest),t=(phase+k*3.7)%cycle,back=t>=walk+rest,u=back?t-walk-rest:t;
+ const moving=u<walk,f=p.from+(moving?u*speed:range)*(back?-1:1)+(back?range:0);
+ const turning=moving?0:limit((u-walk)/rest*1.6-.3,0,1),yaw=p.yaw+(back?Math.PI:0)+turning*turning*(3-2*turning)*Math.PI;
+ return {x:p.x+p.dx*f,z:p.z+p.dz*f,yaw,stride:moving?Math.round(Math.sin(phase*7+k)):0}
+}
+// On streets shared with vehicles, people step aside before one reaches them.
+export function giveWay(q,cars,free){
+ for(const c of cars){
+  const dx=q.x-c.x,dz=q.z-c.z,si=Math.sin(c.yaw),co=Math.cos(c.yaw),ahead=dx*si+dz*co,side=dx*co-dz*si,half=c.length/2;
+  if(Math.abs(side)>=2.25||ahead>half+9||ahead<-half-2)continue;
+  const w=limit(ahead>0?(half+9-ahead)/6.5:(ahead+half+2)/2,0,1),s=side+((side<0?-1:1)*2.25-side)*w;
+  const x=c.x+si*ahead+co*s,z=c.z+co*ahead-si*s;
+  if(!free(x,z))return w<.35?q:null;
+  q={...q,x,z}
+ }
+ return q
+}
 
 export function streetLife(city){
  let centre,rows=[];
- return function life(state,{pedestrian,box,beam,part,shade,set,inView,phase,night,fleet,stations}){
+ const clear=city&&clearance(city),space={wall:.3,rail:1.9};
+ return function life(state,{pedestrian,box,beam,part,shade,set,inView,phase,night,fleet,stations,cars=[]}){
   if(!city)return;
   if(!centre||dist(centre,state)>39){centre={x:state.x,z:state.z};rows=pavement(city,state.x,state.z)}
   const r=Math.min(state.dist*1.72+28,110),near=state.dist<196;
@@ -89,18 +106,15 @@ export function streetLife(city){
   let people=0,objects=0;
   const occupied=[];
   for(const p of visible){
-   const {k,x,z,yaw,range}=p;
+   const {k}=p;
    if(p.kind==='person'){
     if(people>=(near?31:16))continue;
-    const t=(phase*1.09+k*.8)%(range*4||1);
-    const dir=range&&t>2*range?-1:1;
-    const f=range?range-Math.abs(t-2*range):0;
-    const q={x:x+p.dx*f,z:z+p.dz*f,yaw:yaw+(dir<0?Math.PI:0)};
-    if(tooClose(q,guide?.t.section?6.3:2.41)||occupied.some(a=>dist(a,q)<1.07))continue;
+    const q=giveWay(stroll(p,phase),cars,(x,z)=>clear.free(x,z,space));
+    if(!q||tooClose(q,guide?.t.section?6.3:2.41)||stations.some(s=>s.covers(q.x,q.z,.35))||occupied.some(a=>dist(a,q)<.8))continue;
     occupied.push(q);people++;
-    pedestrian(q,k%8,range?Math.round(Math.sin(phase*7+k)):0,1.22+.041*(k%5));continue
+    pedestrian(q,k%8,q.stride,1.22+.041*(k%5));continue
    }
-   if(objects++>=88||occludes(p)||tooClose(p,guide?.t.section?7.4:3.47)||stations.some(a=>dist(a,p)<5.4))continue;
+   if(objects++>=88||occludes(p)||tooClose(p,guide?.t.section?7.4:3.47)||stations.some(s=>s.covers(p.x,p.z,p.kind==='tree'?1.7:1)))continue;
    set(p);
    if(p.kind==='tree'){
     const a=1.03+k%4*.11;
@@ -138,10 +152,12 @@ export function streetLife(city){
    const path=v.t.path;
    seen.add(path);
    const start=Math.max(0,Math.floor((v.d-120)/2)*2),end=Math.min(path.at(-1)[2],v.d+99);
-   let a=along(path,start);
+   const rail=d=>v.track?v.track(d):along(path,d);
+   let a=rail(start);
    for(let d=start+2;d<=end;d+=2){
-    const b=along(path,d),p={x:(a.x+b.x)/2,z:(a.z+b.z)/2,yaw:Math.atan2(b.x-a.x,b.z-a.z)};
-    if(inView(p,2)){
+    const b=rail(d),p={x:(a.x+b.x)/2,z:(a.z+b.z)/2,yaw:Math.atan2(b.x-a.x,b.z-a.z)};
+    // Rails already painted on the ground need no second track.
+    if(!b.on&&inView(p,2)){
      set(p);
      if(v.t.section){
       const offset=d-v.t.guideStop;

@@ -5,14 +5,17 @@ import * as T from './lib/three.module.min.js';
 import {along} from './network.js';
 import {tangent} from './realtime.js';
 import {lineLabel} from './icons.js';
+import {curbOf,rightOfWay,shelterSpots} from './right-of-way.js';
 const dark='#163849',silver='#8cb5bb',porcelain='#fffce9';
 const axis=new T.Vector3(0,1,0),tilt=new T.Vector3(1,0,0);
+const limitTo=(x,m)=>Math.max(-m,Math.min(m,x));
 const pos=new T.Vector3(),scale=new T.Vector3(),rot=new T.Quaternion(),pitch=new T.Quaternion(),mat=new T.Matrix4(),rgb=new T.Color();
 export function sections(v){
  const tram=!v.t.op,bei=v.t.k==='A'||v.t.k==='B'||v.t.k.startsWith('BEI ');
  const lengths=v.t.mode==='rail'?[14.4,14.4,14.4,14.4]:tram?[6.9,5.75,6.45,5.75,6.9]:bei?[9.6,8.2]:[11.95];
  const path=v.t.path,p=along(path,v.d);
  function sample(d){
+   if(v.track)return v.track(d);
    const q=along(path,d);
    if(d<0){q.x+=Math.sin(q.yaw)*d;q.z+=Math.cos(q.yaw)*d}
    return {x:q.x+v.x-p.x,z:q.z+v.z-p.z}
@@ -39,6 +42,15 @@ export function platforms(net){
 }
 export function streetScene(scene,net,inView=()=>true,city){
  let stations=platforms(net),base,si,co,factor=1,night=0;
+ const way=city?.r&&rightOfWay(city);
+ // Fitted once per stop, when the camera first comes near.
+ function spotsOf(s,k){
+  if(s.spots)return s.spots;
+  const curb=curbOf(net,k);
+  if(way){s.spots=shelterSpots(city,s,curb);city.onShelter?.(s.spots)}
+  else s.spots=[{...s,curb,wide:2.86,covers:(x,z,r=0)=>Math.hypot(x-s.x,z-s.z)<5+r}];
+  return s.spots
+ }
  const life=streetLife(city);
  const batches=[];
  function batch(geom,count,material=new T.MeshLambertMaterial()){
@@ -110,7 +122,7 @@ export function streetScene(scene,net,inView=()=>true,city){
    box(.09,.148,L-.04,1.33,0,trim,s*edge);
    for(let j=0;j<bays;j++){
     const f=q-.28-(j+.5)*pitch;
-    const door=rail?(tram?j===(i%2?1:bays-2):j===1||j===bays-2):s===1&&(j===0||j===bays-3);
+    const door=rail?(tram?j===(i%2?1:bays-2):j===1||j===bays-2):s===-1&&(j===0||j===bays-3);
     const lit=night>.28&&((j+3*i)%4!==2);
     if(door){
      box(.116,2.48,pitch-.015,1.7,f,dark,(edge+.023)*s);
@@ -188,11 +200,11 @@ export function streetScene(scene,net,inView=()=>true,city){
   for(const [x,z,y,w,d,h,c] of poses.get(key))box(w,h,d,y+h/2+lift/scale,z,'#'+c,x)
  }
  function shelter(s,k,color,detail){
-   const tram=net.lines[k]?.op===0||k.startsWith('TG'),bei=k==='A'||k==='B'||k.startsWith('BEI '),l=tram?12:bei?8:4.7;
+   const tram=net.lines[k]?.op===0||k.startsWith('TG'),bei=k==='A'||k==='B'||k.startsWith('BEI '),l=Math.min(tram?12:bei?8:4.7,s.curb-1.4);
    set(s);
-   const curb=tram?32:bei?18:7,away=s.side;
-   part(shade,3.2,.023,curb+.45,.025,0,'#06101a');
-   box(2.86,.19,curb,.114,0,'#c7ded5');
+   const curb=s.curb,away=s.side;
+   part(shade,s.wide+.34,.023,curb+.45,.025,0,'#06101a');
+   box(s.wide,.19,curb,.114,0,'#c7ded5');
    beam(.16,.024,curb-.2,.222,0,'#ffdb80',-1.24*away);
    box(2.65,.21,l+.32,3.05,0,dark);
    box(2.73,.27,l+.46,3.26,0,color);
@@ -210,7 +222,6 @@ export function streetScene(scene,net,inView=()=>true,city){
    box(.11,5.48,.11,2.84,-curb*.38,silver,.83*away);
    box(1.15,.12,.19,5.55,-curb*.38,dark,.31*away);
    beam(.84,.065,.17,5.47,-curb*.38,night>.35?'#ffd19c':porcelain,.24*away);
-   for(let j=0;j<7;j++)box(.74,.026,3.5,.033,curb*.5+3,'#ccd5d5',-(j+.48)*away);
    box(.16,2.29,.89,1.36,-l*.28,dark,.88*away);
    beam(.17,1.43,.76,1.48,-l*.28,porcelain,.88*away);
    for(let j=0;j<5;j++)box(.19,.035,.43,1.85-j*.15,-l*.28,color,.88*away);
@@ -250,23 +261,25 @@ export function streetScene(scene,net,inView=()=>true,city){
    for(const s of stations){
     if(dist(s)>state.dist*2.2+40||!inView(s,16)||rideStops&&!rideStops.includes(s.id))continue;
     const k=s.lines.find(k=>enabled.has(k))||s.lines[0];
-    if((rideStops||enabled.has(k))&&!(underground&&dist(s)<70))shelter(s,k,colors[k],close&&dist(s)<340)
+    if((rideStops||enabled.has(k))&&!(underground&&dist(s)<70))for(const p of spotsOf(s,k))shelter(p,k,colors[k],close&&dist(s)<340)
    }
   }
   if(state.dist<485){
    const phase=clock??(typeof performance==='undefined'?0:performance.now()*.001);
    const nearbyStops=stations.filter(s=>dist(s)<Math.min(190,state.dist*1.7)&&inView(s,5)&&s.lines.some(k=>enabled.has(k))).sort((a,b)=>dist(a)-dist(b));
-   for(const s of nearbyStops.slice(0,8)){
+   const spots=nearbyStops.flatMap(s=>spotsOf(s,s.lines.find(k=>enabled.has(k))));
+   for(const s of spots.slice(0,10)){
     if(fleet[0]?.t.section&&dist(s)<70)continue;
     const a=Math.sin(s.yaw),b=Math.cos(s.yaw);
     const seed=Math.abs(Math.floor(s.x+s.z));
     for(let i=0;i<2+seed%2;i++){
      const shift=phase*.87+seed+i,look=Math.sin(shift)*.12;
-     const off=[-1.42,.25,3.61][i]+(i===2?.32*Math.sin(shift):0),side=s.side*[-.76,-.77,.16][i];
+     const off=limitTo([-1.42,.25,3.61][i]+(i===2?.32*Math.sin(shift):0),s.curb/2-.6),side=s.side*[-.62,-.6,.16][i];
      pedestrian({x:s.x+a*off+b*side,z:s.z+b*off-a*side,yaw:s.yaw-s.side*1.43+.4*i+look},(seed+i*3)%residents.length,0,1.18+.08*((seed+i)%4),.21)
     }
    }
-   life(state,{pedestrian,box,beam,part,shade,set,inView,phase,night,fleet,stations:nearbyStops})
+   const cars=fleet.filter(v=>!v.t.section&&dist(v)<150).flatMap(sections);
+   life(state,{pedestrian,box,beam,part,shade,set,inView,phase,night,fleet,stations:spots,cars})
   }
   for(let i=numSigns;i<signs.length;i++)signs[i].visible=false;
   for(const b of batches){
@@ -277,5 +290,5 @@ export function streetScene(scene,net,inView=()=>true,city){
    b.instanceMatrix.needsUpdate=b.instanceColor.needsUpdate=true
   }
  }
- return {render,network(n){net=n;stations=platforms(n)}}
+ return {render,settle:(fleet,state)=>way?way.settle(fleet,state):fleet,network(n){net=n;stations=platforms(n)}}
 }

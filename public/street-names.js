@@ -58,8 +58,19 @@ function sprite(text,size,night,strong){
 }
 if(typeof document!=='undefined')document.fonts?.ready?.then(()=>sprites.clear());
 
-export function streetNames(cam,data,origin){
- const {grid}=prepareStreets(data,origin);
+// Heights of the landmark models on a coarse grid, to skip names behind them.
+function skyline(models=[]){
+ const tops=new Map(),put=(x,y,z)=>{const k=Math.floor(x/8)*100000+Math.floor(z/8);if(y>6&&y>(tops.get(k)||0))tops.set(k,y)};
+ for(const m of models)for(const [,f] of m.faces)for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],c=f[(i+2)%f.length];put(...a);put((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);put((a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2)}
+ return (x,z,{yaw,tilt})=>{
+  if(!tops.size||tilt<12)return false;
+  const a=yaw*Math.PI/180,dx=Math.sin(a)*6,dz=Math.cos(a)*6,rise=6/Math.tan(tilt*Math.PI/180);
+  for(let i=0,y=3;y<62;i++,y+=rise)if((tops.get(Math.floor((x+dx*i)/8)*100000+Math.floor((z+dz*i)/8))||0)>y)return true;
+  return false
+ }
+}
+export function streetNames(cam,data,origin,models){
+ const {grid}=prepareStreets(data,origin),behind=skyline(models);
  let pose='',found=[];
  // Candidate anchors depend on the pose only. Collisions are solved per frame.
  function collect(w,h,compact){
@@ -82,7 +93,7 @@ export function streetNames(cam,data,origin){
    let shown=0;
    for(const [turn,d] of spots.entries()){
     const [x,z]=row.square?d:pointAt(row.pts,d),p=cam.project(x,z,1);
-    if(!p.s||p.x<-20||p.y<-10||p.x>w+20||p.y>h+10||p.s*1.12<reveal(row.rank))continue;
+    if(!p.s||p.x<-20||p.y<-10||p.x>w+20||p.y>h+10||p.s*1.12<reveal(row.rank)||behind(x,z,s))continue;
     // Alternate both official names along a long street.
     const text=row.other&&turn<main&&shown%2?row.other:row.name,t=sprite(text,size,cam.level<.42,row.rank>=8);
     shown++;

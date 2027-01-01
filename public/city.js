@@ -1,7 +1,7 @@
 import {localFacades,sightLines,clipPlots,paintHouse,roofOf,wallOf} from './bizi-blocks.js';
 import * as T from './lib/three.module.min.js';
-import {insertLandmarks,season,paintLandmarks} from './architecture.js';
-import {inside} from './bizi-life.js';
+import {insertLandmarks,paintLandmarks} from './architecture.js';
+import {forest} from './trees.js';
 import {clamp} from './network.js';
 import {software} from './software.js';
 import {streetScene} from './street-scene.js';
@@ -112,40 +112,6 @@ function blocks(city,scene,lightVector,focus={value:new T.Vector3()},shared){
  const buildings=new T.Mesh(geo,mat);buildings.renderOrder=2;scene.add(buildings);
  return mat
 }
-function vegetation(city,scene,month){
- const leaves=season(month);
- const trees=[];
- let seed=5;
- function rand(){seed=seed*16807%2147483647;return seed/2147483647}
- // No trees inside the landmark buildings or the yards they enclose.
- const closed=(city.cleared||[]).map(a=>({a,x:a[1],z:a[2]}));
- const blocked=(x,z)=>closed.some(c=>Math.abs(c.x-x)<260&&Math.abs(c.z-z)<260&&inside({x,z},c.a));
- for(let p of city.a){
-  if(p[0]!==2&&p[0]!==1||!city.bounds&&(Math.abs(p[1])>3950||Math.abs(p[2])>3750))continue;
-  for(let j=1;j<p.length-2;j+=2){
-    let x=p[j],z=p[j+1],dx=p[j+2]-x,dz=p[j+3]-z;
-    const steps=Math.min(14,Math.floor(Math.hypot(dx,dz)/(p[0]===2?16:37)));
-    for(let i=0;i<steps;i++){
-      const r=rand(),X=x+(i+r)*dx/steps,Z=z+(i+r)*dz/steps,size=2.1+rand()*3.2;
-      if(!blocked(X,Z))trees.push([X,Z,size])
-    }
-  }
- }
- const shape=new T.BoxGeometry(),material=new T.MeshLambertMaterial();
- for(const rows of districts(trees,0)){
-  const mesh=new T.InstancedMesh(shape,material,rows.length*3);
-  rows.forEach(([x,z,r],i)=>{
-    function layer(n,w,h,y,c){
-     mesh.setMatrixAt(i*3+n,matrix.makeScale(w,h,w).setPosition(x,y,z));
-     mesh.setColorAt(i*3+n,rgb.set(c))
-    }
-    layer(0,.39*r,1.28*r,.67*r,'#9b6039');
-    layer(1,r*1.67,r*1.24,1.46*r,i%2?'#15ae79':'#39af62');
-    layer(2,r*1.23,r*.84,2.24*r,i%3?'#88d945':leaves[i%4])
-  });
-  scene.add(mesh)
- }
-}
 export function cameraSystem(canvas,city,net,invalidate){
  const sunState={value:new T.Vector4(-1,1,1,0)},sun=new T.DirectionalLight(0xe4f6ff,2.1);
  const sky=new T.HemisphereLight(0xefefff,0x8097bb,2.2),tint=new T.Color();
@@ -177,7 +143,7 @@ export function cameraSystem(canvas,city,net,invalidate){
  const span=city.bounds?Math.max(east-west,south-north)+4900:size;
  const maxDist=city.bounds?235000:17500;
  const camera=new T.PerspectiveCamera(39,1,1,city.bounds?360000:36000),scene=new T.Scene();
- let glow,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1;
+ let glow,woods,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1;
  const mat=new T.Matrix4();
  const state={x:0,z:0,dist:4650,tilt:43,yaw:0,ox:0,oy:0,panX:0,panY:0};
  let target={...state};
@@ -218,7 +184,7 @@ export function cameraSystem(canvas,city,net,invalidate){
   shadow=new T.Mesh(new T.PlaneGeometry(135,135),new T.ShadowMaterial({opacity:.295,color:0x122c53,depthWrite:false}));
   shadow.rotation.x=-PI/2;shadow.receiveShadow=true;shadow.frustumCulled=false;shadow.renderOrder=4;
   scene.add(sky,sun,sun.target,shadow);
-  vegetation(city,scene,+net.day.slice(4,6));glow=insertLandmarks(city.models,scene);illuminate();drawFleet=net.regional?{render(){}}:streetScene(scene,net,inView,city)
+  woods=forest(city,scene,+net.day.slice(4,6));city.onShelter=woods.clear;glow=insertLandmarks(city.models,scene);illuminate();drawFleet=net.regional?{render(){}}:streetScene(scene,net,inView,city)
  }catch(err){
   if(renderer){tiles?.dispose();throw err}
   city.terrainImage?.close();
@@ -333,7 +299,7 @@ export function cameraSystem(canvas,city,net,invalidate){
    paintLandmarks(ctx,city.models,project,state,w,h);
  }
  function render(fleet,colors,mapChange,following,filter,itinerary){
-  if(renderer){buildingFocus.update(state,following,fleet);drawDetail(state);
+  if(renderer){buildingFocus.update(state,following,fleet);woods?.watch(state,following);drawDetail(state);
    for(const item of scene.children)if(item.material?.map&&item.rotation.x===-PI/2)item.material.color.copy(tint);
    sun.target.position.set(state.x,0,state.z);
    sun.position.set(sunState.value.x,sunState.value.y,sunState.value.z).normalize().multiplyScalar(118).add(sun.target.position);
@@ -392,5 +358,5 @@ export function cameraSystem(canvas,city,net,invalidate){
   scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();for(const m of [o.material].flat())if(m){m.map?.dispose();m.dispose?.()}});
   sun.shadow?.dispose();buildingFocus?.mask.dispose();renderer?.dispose()
  }
- return {ready,dispose,light,setClock(t){animationTime=t},streetLayer,network(n){drawFleet?.network(n)},resize,update,project,groundAt,state,target,hold,move,shift,zoom,render,animate,three:!!renderer,get level(){return skyLevel},get ppm(){return scaleH/state.dist}}
+ return {ready,dispose,light,setClock(t){animationTime=t},streetLayer,network(n){drawFleet?.network(n)},settle:fleet=>drawFleet?.settle?.(fleet,state)||fleet,resize,update,project,groundAt,state,target,hold,move,shift,zoom,render,animate,three:!!renderer,get level(){return skyLevel},get ppm(){return scaleH/state.dist}}
 }

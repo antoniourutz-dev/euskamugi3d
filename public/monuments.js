@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js';
 import {inside} from './bizi-life.js';
 import {gasteiz} from './gasteiz.js';
+import {battleMonument,bizkaia,gipuzkoa} from './kostaldea.js';
 // Landmark buildings raised from their own OSM footprint. Plan, orientation and
 // position are measured. Heights, towers and ornament are low-poly interpretations.
 export const PANE='#2c5c78';
@@ -425,7 +426,7 @@ const sacred=/eliza|iglesia|parrok|parroq|katedral|basilik|basílica|ermita|base
 // Takes each footprint out of the generic city and returns its model.
 export function monuments(region,city,origin={x:0,z:0}){
  city.cleared=[];
- const list=[...(catalogue[region]||[]),...(region==='vg'?gasteiz:[])],models=[],taken=new Set();
+ const list=[...(catalogue[region]||[]),...({vg:[battleMonument,...gasteiz],bi:bizkaia,ss:gipuzkoa}[region]||[])],models=[],taken=new Set();
  const own=(x,z)=>{
   let best,limit=9;
   for(const b of city.b){
@@ -437,7 +438,10 @@ export function monuments(region,city,origin={x:0,z:0}){
  };
  const spot=([x,z])=>[x-origin.x,z-origin.z];
  for(const item of list){
-  if(item.none){models.push(item.make(null,origin));continue}
+  if(item.none){
+   if(item.clear)city.cleared.push([0,...item.clear.flatMap(spot)]);
+   models.push(item.make(null,origin));continue
+  }
   const b=own(...spot(item.at));if(!b)continue;
   taken.add(b);
   if(item.clear)city.cleared.push([0,...item.clear.flatMap(spot)]);

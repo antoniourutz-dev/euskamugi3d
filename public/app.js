@@ -21,6 +21,7 @@ import {directory,central,train} from './directory.js';
 import {interchange,routeButtons} from './hubs.js';
 import {assistant} from './assistant.js';
 import {restrict,disruptions} from './context.js';
+import {streetData,addStreet} from './street-data.js';
 import {prepareCity} from './architecture.js';
 import {addUrban,urbanData} from './urban.js';
 import {streetNames,loadStreetNames} from './street-names.js';
@@ -573,7 +574,7 @@ function updatePositions(){
  const forecasts=liveTrips.map(t=>forecastTramAt(t,idx,stamp,now)).filter(Boolean);
  smoothForecast(forecasts,now,true);
  allFleet=gps.concat(forecasts);
- fleet=allFleet.filter(v=>filter.has(v.t.k))
+ fleet=cam.settle(allFleet.filter(v=>filter.has(v.t.k)))
 }
 function loop(time){
  // The full-screen local map covers this canvas. Keep the clock but skip the 3D draw.
@@ -631,8 +632,8 @@ async function init(){
  // upgrade or a slow font must not keep the map behind the loading screen.
  const cached=Promise.race([cache(true),new Promise(resolve=>setTimeout(resolve,2400,null))]);
  document.fonts.load('800 14px Manrope').then(dirty).catch(()=>{});
- const [base,stored,c,m,db,extra]=await Promise.all([data('network'),cached,data('city'),data('mobility'),data('places'),urbanData('vg')]);
- city=c;prepareCity(city);addUrban(city,extra);net=stored?.day>base.day?stored:base;
+ const [base,stored,c,m,db,extra,street]=await Promise.all([data('network'),cached,data('city'),data('mobility'),data('places'),urbanData('vg'),streetData('vg')]);
+ city=c;prepareCity(city);addUrban(city,extra);addStreet(city,street);net=stored?.day>base.day?stored:base;
  filter=new Set(Object.keys(net.lines));
  city.backdrop=await Promise.race([surroundings,new Promise(r=>setTimeout(r,600))]);
  try{
@@ -653,7 +654,7 @@ async function init(){
  now=actual.time;bind();updateOffset();
  if(preset==='urban')expandFamily('urban',true);
  poll();mob.tick();refreshCalendar(actual.day);
- loadStreetNames('vg').then(names=>{if(names){city.names=streetNames(cam,names);dirty()}});
+ loadStreetNames('vg').then(names=>{if(names){city.names=streetNames(cam,names,undefined,city.models);dirty()}});
  const link=readPlan(location.hash,dir);
  if(link){
   const out=link.dir==='salidas';

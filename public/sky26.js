@@ -7,8 +7,9 @@ import {neutral,frameOffset,orbit} from './follow-view.js';
 import {mapGestures} from './map-gestures.js';
 import {tripOverlay} from './trip29.js';
 import {placePins} from './pins28.js';
-import {prepareCity,landmarks3D} from './architecture.js';
-import {monuments} from './monuments.js';
+import {prepareCity} from './architecture.js';
+import {regionalModels} from './region-model.js';
+import {addStreet} from './street-data.js';
 import {addUrban} from './urban.js';
 import {streetNames,loadStreetNames} from './street-names.js';
 import {cameraSystem} from './city.js';
@@ -32,27 +33,15 @@ function localModel(city,c,origin){
   }
  }
  city.origin={x:ox,z:oz};localGeometry(city,origin);
- if(c==='vg')prepareCity(city);else city.models=[];
+ if(c==='vg'){prepareCity(city);addStreet(city,city.street)}else city.models=[];
  if(areaBoxes[c]){
   const [w,s,e,n]=areaBoxes[c],[x0,z0]=project(w,n),[x1,z1]=project(e,s);
   city.bounds=[x0-ox,z0-oz,x1-ox,z1-oz];
   const [a,b,d,f]=c==='bi'?[-3.43,42.96,-2.81,43.48]:[-2.4,42.99,-1.7,43.41];
   const [l,t]=project(a,f),[r,h]=project(d,b);
   city.travelBounds=[Math.min(l,x0)-ox,Math.min(t,z0)-oz,Math.max(r,x1)-ox,Math.max(h,z1)-oz];
-  city.models=landmarks3D(c,origin);
-  // Only replace the generic building whose centroid matches the custom model.
-  const replace=city.models.filter(m=>!['San Mamés','Anoeta'].includes(m.id));
-  city.b=city.b.filter(p=>{
-   for(const m of replace){
-    if(Math.abs(m.x-p[1])>200||Math.abs(m.z-p[2])>200)continue;
-    let x=Infinity,z=x,X=-x,Z=X;
-    for(let i=1;i<p.length;i+=2){x=Math.min(x,p[i]);z=Math.min(z,p[i+1]);X=Math.max(X,p[i]);Z=Math.max(Z,p[i+1])}
-    if(Math.abs((x+X)/2-m.x)<2&&Math.abs((z+Z)/2-m.z)<2)return false
-   }
-   return true
-  });
-  city.models.push(...monuments(c,city,origin));
-  addUrban(city,city.extra,origin)
+  regionalModels(city,c,origin);
+  addUrban(city,city.extra,origin);addStreet(city,city.street,origin)
  }
  city.labels=townPoints(c).map(p=>[p.x,p.z,p.name.split(' · ')[0]])
   .concat(city.labels).map(([x,z,n])=>[x-ox,z-oz,n])
@@ -63,7 +52,7 @@ export function skyView(c,city,select){
  localModel(city,c,origin);
  const ground=document.getElementById('ground'),canvas=document.getElementById('fleetCanvas'),layer=document.getElementById('trackCanvas');
  const cam=cameraSystem(ground,city,{day:local().day,lines:{},stops:{},patterns:[],paths:[]},()=>draw(true)),ctrl=new AbortController();
- loadStreetNames(c).then(names=>{if(names&&!ctrl.signal.aborted){city.names=streetNames(cam,names,origin);draw(true)}});
+ loadStreetNames(c).then(names=>{if(names&&!ctrl.signal.aborted){city.names=streetNames(cam,names,origin,city.models);draw(true)}});
  const mixed={
   mapLines(){},
   hit(x,y){const place=frame.mobility&&pins?.hit(x,y);return place?{place}:null},
@@ -133,7 +122,7 @@ export function skyView(c,city,select){
    if(!chart&&!frame.journey){canvas.width=W;canvas.height=H}
   }
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  tracked=motion.sample(rawTracked);
+  tracked=cam.settle(motion.sample(rawTracked));
   const inMotion=tracked.some(v=>v.animating);
   for(const v of tracked){
    if(v.raw.uid===follow&&!suspended){const {x,z}=chase(v);cam.move({x,z})}

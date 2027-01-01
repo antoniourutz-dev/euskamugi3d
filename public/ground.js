@@ -3,7 +3,7 @@ export const size=15000,urbanGround='#ece2cd';
 export function streetColor(w,close=false){
  if(close&&w>=4)return w>=8?'#748c98':'#819aa3';
  if(close&&w>0)return '#f4e3bf';
- return w===-2?'#838992':w<0?'#61b4cb':w>=10?'#fff9e6':w>=6?'#fffcf5':w>=3?'#f5f5ee':'#e7e8df'
+ return w===-2?'#838992':w<0?'#4abad3':w>=10?'#fff9e6':w>=6?'#fffcf5':w>=3?'#f5f5ee':'#e7e8df'
 }
 export const width=w=>w===-2?3:w<0?-w:w>=6?w+3:w+1;
 // A shared spatial index bounds the work for each tile and for the WebGL fallback.
@@ -37,7 +37,8 @@ export function terrainMap(city,res,ox=0,oz=0,span=size,existing){
  const detail=span<size;
  const street=span<350;
  const region=list=>detail&&(city.bounds||street)?nearby(list,ox,oz,span/2+180):list;
- const roads=region(city.r);
+ // Rivers run below every street and footbridge.
+ const rows=region(city.r),roads=[...rows.filter(a=>a[0]<0&&a[0]!==-2),...rows.filter(a=>a[0]>0||a[0]===-2)];
  function outside(a,margin=250){
   if(detail&&!a[0]&&margin===0)return boxOutside(a);
   if(!detail||Math.abs(a[1]-ox)<=span/2+margin&&Math.abs(a[2]-oz)<=span/2+margin)return false;

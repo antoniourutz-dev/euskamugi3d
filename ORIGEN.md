@@ -198,3 +198,21 @@ node --test scripts/urban-test.mjs
 `public/data/names-*.json` contiene los ejes de las calles con nombre en las dos lenguas cuando constan. `public/street-names.js` los rotula sobre la calle, evita paradas, vehículos y paneles, y mantiene la posición al mover el mapa. Son datos derivados de OSM bajo ODbL 1.0.
 
 `public/monuments.js` levanta los edificios singulares sobre su planta de OSM. La planta, la orientación y la posición son reales. Las torres, las alturas y la decoración son interpretaciones low-poly. Los grandes edificios de Vitoria están en `public/gasteiz.js`. Los pabellones y las plantas de Txagorritxu, Santiago y Consultas Externas salen del proyecto osoki3d, encajados sobre las huellas de OSM (en Consultas Externas coincide el 98 % de la superficie). La estación de autobuses, el Buesa Arena, Mendizorrotza y la estación de tren siguen su huella y fotografías públicas. Las parroquias exentas sin modelo propio reciben una versión genérica. Las notas de `public/place-notes.js` proceden de las webs de turismo y patrimonio de Euskadi, los ayuntamientos y la UNESCO.
+
+Bilbao, Donostia y el monumento de la Virgen Blanca están en `public/kostaldea.js`. Guggenheim, Torre Iberdrola, Abando, Mercado de la Ribera, Kursaal y Miramar parten de su huella de OSM. San Mamés y Anoeta se orientan con el rectángulo del terreno de juego. Los puentes de María Cristina y la Zurriola y la barandilla de La Concha siguen el eje de la calle.
+
+## Árboles, peatones, marquesinas y vehículos
+
+`public/clearance.js` mide la distancia a la vía, la calzada, el camino, el agua y las paredes. Todo lo que se coloca en la calle consulta antes ese espacio.
+
+- `public/data/street-*.bin` guarda los árboles ya colocados. En Vitoria-Gasteiz proceden de los 26.208 puntos del atlas de la cabina: se conservan 21.861, desplazados como máximo 3,2 m, y se descartan los que no tienen sitio. El resto, y todos los de Bilbao y Donostia, se reparten por el borde de parques y bosques y no son ejemplares reales. El fichero incluye además los 48 andenes de tranvía de OSM.
+- Cada peatón camina por el tramo que tiene libre en ambos sentidos. En calles compartidas se aparta antes de que llegue un vehículo.
+- Las marquesinas se apoyan en el andén real o junto al bordillo.
+- `public/right-of-way.js` dibuja el tranvía y el tren sobre la vía cartografiada y los autobuses en su carril derecho. Solo cambia el dibujo: la lectura GPS, su hora y la distancia recorrida no se modifican. Una lectura alejada de su calle conserva sus coordenadas.
+
+Para regenerar la capa tras cambiar el plano o los edificios:
+
+```sh
+node scripts/street.mjs
+node --test scripts/street-test.mjs
+```

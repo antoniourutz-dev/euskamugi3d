@@ -12,6 +12,10 @@ export function viewAngle(t,w,h){
 }
 export function chase(v){
  const back=metroOffset(v.t);
+ if(v.track){
+  const p=v.track(v.d-back),s=Math.max(7,back*.82),a=v.track(v.d-back-s),b=v.track(v.d-back+s);
+  return {x:p.x,z:p.z,yaw:Math.atan2(b.x-a.x,b.z-a.z)*rad}
+ }
  const a=along(v.t.path,v.d-back),b=along(v.t.path,v.d);
  const yaw=tangent(v.t.path,v.d-back,Math.max(7,back*.82));
  return {x:v.x+a.x-b.x,z:v.z+a.z-b.z,yaw:yaw*rad}
