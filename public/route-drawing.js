@@ -42,7 +42,7 @@ export function localMarkers({ui,cam,boxes,hits,selected,route,sprites,places=la
  ui.save();ui.textBaseline='middle';ui.textAlign='left';ui.lineJoin='round';
  for(let item of tags){
    const isActive=item.id&&item.id===selected?.spot;
-   if(!item.stop&&!item.end&&!item.hub&&!isActive&&cam.ppm<(item.later?(small?1:.7):small?.66:.43))continue;
+   if(!item.stop&&!item.end&&!item.hub&&!isActive&&cam.ppm<(item.later?(small?1.2:.95):small?.66:.43))continue;
    const pt=cam.project(item.x,item.z,item.end||item.stop||item.hub?1.5:crown?.(item)||1.5);
    if(pt.x<-10||pt.x>innerWidth+10||pt.y<0||pt.y>innerHeight||!pt.s)continue;
    const name=item.short,tint=item.stop?item.tint:item.end?name==='A'?mint:coral:item.hub?'#f4f7ff':'#bde3fa';
