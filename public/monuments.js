@@ -1,11 +1,12 @@
 import * as T from './lib/three.module.min.js';
 import {inside} from './bizi-life.js';
+import {gasteiz} from './gasteiz.js';
 // Landmark buildings raised from their own OSM footprint. Plan, orientation and
 // position are measured. Heights, towers and ornament are low-poly interpretations.
 export const PANE='#2c5c78';
 const stone='#f2d8a5',warm='#e8c084',pale='#fff3d6',plinth='#c9b48d',tile='#dd6f47',slate='#5b7280',iron='#2b4256',white='#fffaf0',leaf='#4fae62';
 const {PI,cos,sin,hypot,round:near,max,min,abs}=Math;
-const pairs=b=>{const r=[];for(let i=1;i<b.length;i+=2)r.push([b[i],b[i+1]]);return r};
+export const pairs=b=>{const r=[];for(let i=1;i<b.length;i+=2)r.push([b[i],b[i+1]]);return r};
 const area=r=>{let n=0;for(let i=0,j=r.length-1;i<r.length;j=i++)n+=r[j][0]*r[i][1]-r[i][0]*r[j][1];return n/2};
 
 // Smallest rectangle around a plan, with the long side first.
@@ -34,7 +35,7 @@ const crosses=([a,b],[c,d],[e,f],[g,h])=>{
 };
 const simple=r=>!r.some((p,i)=>r.some((q,j)=>j>i+1&&!(i===0&&j===r.length-1)&&crosses(p,r[(i+1)%r.length],q,r[(j+1)%r.length])));
 // Move every side inwards, less if the plan is too intricate for the distance.
-function inset(ring,d){
+export function inset(ring,d){
  for(let n=0;n<4;n++,d*=.55){
   const b=shift(ring,d);
   if(area(b)*area(ring)>0&&simple(b))return b
@@ -52,13 +53,14 @@ function shift(ring,d){
   return [x+(a+c)*d/k,z+(b+e)*d/k]
  })
 }
-const rect=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
-const wheel=(x,z,r,n=8,turn=PI/8,d=r)=>Array.from({length:n},(_,i)=>[x+cos(turn+i*2*PI/n)*r,z+sin(turn+i*2*PI/n)*d]);
+export const rect=(x,z,w,d)=>[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
+export const wheel=(x,z,r,n=8,turn=PI/8,d=r)=>Array.from({length:n},(_,i)=>[x+cos(turn+i*2*PI/n)*r,z+sin(turn+i*2*PI/n)*d]);
 
 export function sculpture(id,x,z,rotation=0,radius=40){
  const c=cos(rotation),s=sin(rotation);
  const model={id,x,z,radius,faces:[]},k={model};
  const at=([a,y,b])=>[x+a*c-b*s,y,z+b*c+a*s];
+ model.point=at;
  k.local=([a,b])=>[(a-x)*c+(b-z)*s,(b-z)*c-(a-x)*s];
  const face=k.face=(col,...p)=>model.faces.push([col,p.map(at)]);
  // Rings can be concave: triangulate instead of fanning from one corner.
@@ -171,7 +173,7 @@ function church(id,plan,{h=13,tower,rise=10,size,cap='lantern',col=stone,roof=ti
 }
 
 // Civic building: storeys of windows, cornice and a mansard or flat roof.
-function palace(id,plan,{h=14,col=pale,roof=tile,floors=3,kind='rect',arcade=false,step=4.6,pitch=3.4,trim=white,w=.85,extra}={}){
+export function palace(id,plan,{h=14,col=pale,roof=tile,floors=3,kind='rect',arcade=false,step=4.6,pitch=3.4,trim=white,w=.85,extra}={}){
  const f=frame(plan),k=sculpture(id,f.x,f.z,f.a,f.L/2+6),r=k.ring(plan),fh=h/floors;
  k.prism(r,0,h,col,null);k.cornice(r,0,.9,.2,plinth);
  for(let i=0;i<floors;i++){
@@ -422,7 +424,8 @@ const sacred=/eliza|iglesia|parrok|parroq|katedral|basilik|basílica|ermita|base
 
 // Takes each footprint out of the generic city and returns its model.
 export function monuments(region,city,origin={x:0,z:0}){
- const list=[...(catalogue[region]||[])],models=[],taken=new Set();
+ city.cleared=[];
+ const list=[...(catalogue[region]||[]),...(region==='vg'?gasteiz:[])],models=[],taken=new Set();
  const own=(x,z)=>{
   let best,limit=9;
   for(const b of city.b){
@@ -436,7 +439,10 @@ export function monuments(region,city,origin={x:0,z:0}){
  for(const item of list){
   if(item.none){models.push(item.make(null,origin));continue}
   const b=own(...spot(item.at));if(!b)continue;
-  taken.add(b);models.push(item.make(pairs(b),origin))
+  taken.add(b);
+  if(item.clear)city.cleared.push([0,...item.clear.flatMap(spot)]);
+  const all=[pairs(b),...(item.also||[]).map(p=>{const q=own(...spot(p));if(!q)return null;taken.add(q);return pairs(q)})];
+  models.push(item.make(all[0],origin,all))
  }
  // Every other parish gets a pitched roof, a belfry and stone walls. The plan
  // generator marks free-standing churches with a 25 m placeholder height.
@@ -450,6 +456,7 @@ export function monuments(region,city,origin={x:0,z:0}){
   const q=abs(near(x*3+z*7))%4;
   models.push(church(name,plan,{h:max(8,min(15,f.W*.62)),rise:max(5,min(11,f.W*.45)),cap:['pyramid','lantern','dome','pyramid'][q],eight:q===1,end:q%2?1:-1,bare:A<500,col:[stone,'#ead0a0','#f5dfb4','#e6c797'][q]}))
  }
+ city.cleared.push(...taken);
  if(taken.size)city.b=city.b.filter(b=>!taken.has(b));
  return models
 }

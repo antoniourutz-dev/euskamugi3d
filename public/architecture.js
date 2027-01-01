@@ -80,76 +80,15 @@ export function landmarks3D(region,origin){
   }
   return models
  }
- site('buesa',2725,-1562,0,81);
- round(0,0,63,61,0,9,glass,iron,1.04,32);
- round(0,0,67,65,9,11,[white,'#c1d1dc',iron,'#b0c1ce'],white,1.02,48);
- round(0,0,70,68,20,3,'#62829d','#9eb5c6',1,32);
- round(0,0,64,62,23,4,'#adbfc9',white,.78,32);
- round(0,0,32,31,27,1,iron,glass,1,32);
- round(0,0,26,25,28,.7,iron,'#849faf',1,32);
- for(let i=0;i<24;i++){const a=i*Math.PI/12;box(58*Math.cos(a),57*Math.sin(a),3,3,25,2,white)}
- box(0,65,38,10,0,7,glass,white);box(0,69,32,3,6,2,'#be435d');
- site('mendi',-1087,1440,.14,112);
- box(0,0,158,121,0,.4,iron,'#275e51');
- for(let i=0;i<12;i++)box(-49.5+i*9,0,9,70,.4,.1,i%2?'#448954':'#508e61');
- for(let s of [-1,1]){
-  box(0,s*34,106,.55,.5,.1,white);box(s*53,0,.55,68,.5,.1,white);box(s*44.5,0,.55,38,.51,.1,white);
-  for(let z of [-19,19])box(48.5*s,z,9,.55,.51,.1,white);
-  box(53*s,0,3,8,.6,2.4,white);
-  for(let i=0;i<5;i++){
-   box(0,(40+i*3.6)*s,124,3.8,0,2.7+i*2.15,blue,i%2?white:blue);
-   box((59+i*3.5)*s,0,3.6,80,0,2.7+i*2.15,blue,i%2?white:blue)
-  }
-  box(0,58*s,158,5,0,15,blue);box(76*s,0,6,114,0,15,iron);
-  box(0,52*s,159,18,15,1.6,white,'#95aabf');box(71*s,0,16,87,15,1.6,white,'#95aabf');
-  for(let t of [-1,1]){box(64*s,46*t,1.2,1.2,16,13,iron);box(64*s,46*t,11,2,29,3,'#fff7c0',white)}
- }
- box(0,0,.5,68,.51,.1,white);round(0,0,9,9,.53,.1,white,white);round(0,0,8.5,8.5,.64,.1,'#448954','#448954');
  site('white',137,381,.27,20);
  round(0,0,9,9,0,1.5,sand,limestone,.91,12);round(0,0,5,5,1.5,3,sand,limestone,.84,8);
  round(0,0,3,3,4,8,limestone,limestone,.6,8);round(0,0,1.7,1.7,12,4,'#47645c',iron,.45,6);
  for(let s of [-1,1])round(4*s,0,1.8,1.9,3,3.5,'#47645c',iron,.5,6);
- site('coach',-814,-995,.22,103);box(0,0,116,85,0,6,glass,iron);
- for(let i=0;i<6;i++)box(0,-40+i*16,122,14,6,1.5,white,'#9bafbf');
- box(0,-47,98,15,0,10,glass,white);box(0,-54,98,2,6,1.6,'#49b6a2');
- site('rail',193,944,.21,51);box(0,0,78,16,0,9,limestone);gable(0,0,80,18,9,4,tile);
- for(let x of [-32,0,32]){box(x,0,14,19,0,14,sand,limestone);gable(x,0,16,21,14,5,tile)}
- for(const side of [-1,1]){
-  box(0,8.05*side,78.5,.51,8.42,.51,white);
-  for(let x=-35;x<38;x+=5){
-   const z=side*(Math.abs(x)<7||Math.abs(x)>=25?9.58:8.14);
-   box(x,z,2.95,.49,.09,6.54,white);box(x,z+.23*side,2.59,.48,.2,6.07,glass);
-   box(x,z+.48*side,2.54,.12,4.27,1.27,'#58adc0');box(x,z+.48*side,.19,.175,.1,6.23,white);
-   box(x,z+.63*side,3.54,1.77,6.43,.5,'#14947b')
-  }
-  box(0,side*9.75,4.52,.62,9.11,4.52,iron);
-  box(0,side*10.15,3.77,.31,9.46,3.79,white);
-  box(0,side*10.36,.27,.15,11.06,1.65,iron);
-  box(.55,side*10.36,1.37,.15,11.05,.29,iron)
- }
- box(0,15,93,7.6,0,.49,'#98a7af',white);
- box(0,18.3,92,.41,.5,.067,'#ffb024');
- for(const [id,x,z,a,h] of [['hua',-1190,-584,.22,29],['santiago',665,379,.2,21]]){
-  site(id,x,z,a,78);box(0,0,84,38,0,h,white,'#a4b8c5');
-  for(let y=1;y<h-2;y+=3.8)box(0,0,84.5,38.5,y,1.9,glass);
-  box(0,0,20,45,0,h+2,'#dae5e7');box(0,0,4,14,h+2,.5,'#dc4959');box(0,0,14,4,h+2,.5,'#dc4959')
- }
- site('boulevard',550,-1340,-.17,201);
- for(let x of [-114,0,114]){
-  box(x,0,112,107,0,14,glass,'#a3b4c3');box(x,55,110,5,3,6,x===0?'#d67c42':'#6d84a9');box(x,0,90,25,14,2,white,glass)
- }
  return models
 }
 export function prepareCity(city){
  city.footprints=city.b;
  city.models=landmarks3D();
- const replaced=[[2725,-1562,10],[-814,-995,10],[193,944,16],[-1187,-585,27],[666,379,19],[559,-1340,9]];
- city.b=city.b.filter(b=>{
-   const checks=replaced.filter(([x,z,h])=>h===b[0]&&Math.hypot(x-b[1],z-b[2])<235);if(!checks.length)return true;
-   const xs=[],zs=[];for(let i=1;i<b.length;i+=2){xs.push(b[i]);zs.push(b[i+1])}
-   const x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
-   return !checks.some(([u,v])=>Math.abs(u-x)<2&&Math.abs(v-z)<2)
- });
  city.models.push(...monuments('vg',city))
 }
 // Window panes live in an unlit mesh of their own, so they can glow at night.

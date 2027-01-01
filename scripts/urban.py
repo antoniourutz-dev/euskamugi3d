@@ -18,7 +18,7 @@ from shapely.ops import polygonize, unary_union
 from shapely.strtree import STRtree
 
 src, out = sys.argv[1:3]
-MODELLED = [(577, 74, 24)]          # Artium tiene modelo propio en monuments.js
+MODELLED = [(577, 74, 24), (-750, -1030, 1)]  # Artium y el porche de la estación tienen modelo propio
 FLOOR, GROUND = 3.07, .83          # la misma conversión de plantas que usa la cabina
 ring = lambda a: [(a[i], a[i+1]) for i in range(1, len(a), 2)]
 parts = lambda g: [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and not p.is_empty]

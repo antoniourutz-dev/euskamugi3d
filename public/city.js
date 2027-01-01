@@ -1,6 +1,7 @@
 import {localFacades,sightLines,clipPlots,paintHouse,roofOf,wallOf} from './bizi-blocks.js';
 import * as T from './lib/three.module.min.js';
 import {insertLandmarks,season,paintLandmarks} from './architecture.js';
+import {inside} from './bizi-life.js';
 import {clamp} from './network.js';
 import {software} from './software.js';
 import {streetScene} from './street-scene.js';
@@ -116,13 +117,17 @@ function vegetation(city,scene,month){
  const trees=[];
  let seed=5;
  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+ // No trees inside the landmark buildings or the yards they enclose.
+ const closed=(city.cleared||[]).map(a=>({a,x:a[1],z:a[2]}));
+ const blocked=(x,z)=>closed.some(c=>Math.abs(c.x-x)<260&&Math.abs(c.z-z)<260&&inside({x,z},c.a));
  for(let p of city.a){
   if(p[0]!==2&&p[0]!==1||!city.bounds&&(Math.abs(p[1])>3950||Math.abs(p[2])>3750))continue;
   for(let j=1;j<p.length-2;j+=2){
     let x=p[j],z=p[j+1],dx=p[j+2]-x,dz=p[j+3]-z;
     const steps=Math.min(14,Math.floor(Math.hypot(dx,dz)/(p[0]===2?16:37)));
     for(let i=0;i<steps;i++){
-      const r=rand();trees.push([x+(i+r)*dx/steps,z+(i+r)*dz/steps,2.1+rand()*3.2])
+      const r=rand(),X=x+(i+r)*dx/steps,Z=z+(i+r)*dz/steps,size=2.1+rand()*3.2;
+      if(!blocked(X,Z))trees.push([X,Z,size])
     }
   }
  }

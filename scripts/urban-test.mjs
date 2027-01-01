@@ -9,6 +9,7 @@ import {prepareStreets} from '../public/street-names.js';
 import {landmarks} from '../public/directory.js';
 import {highlights,townCentre} from '../public/territory.js';
 import {noteOf} from '../public/place-notes.js';
+import {inside} from '../public/bizi-life.js';
 const json=f=>JSON.parse(fs.readFileSync('public/data/'+f));
 const bin=f=>{const b=fs.readFileSync('public/data/'+f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};
 const load=c=>c==='vg'?json('city.json'):model27(bin('model-'+c+'.bin'));
@@ -73,4 +74,15 @@ test('El rectángulo del plano conserva medidas y giro',()=>{
  const a=.4,ring=[[-20,-8],[20,-8],[20,8],[-20,8]].map(([x,z])=>[x*Math.cos(a)-z*Math.sin(a)+5,z*Math.cos(a)+x*Math.sin(a)-3]);
  const f=frame(ring);
  assert.ok(Math.abs(f.L-40)<1e-6&&Math.abs(f.W-16)<1e-6&&Math.hypot(f.x-5,f.z+3)<1e-6)
+});
+
+test('Los hospitales conservan plantas, altura y emplazamiento de osoki3d',()=>{
+ const city=load('vg');prepareCity(city);
+ const get=id=>city.models.find(m=>m.id===id),box=m=>{const p=m.faces.flatMap(f=>f[1]);return [0,1,2].map(i=>[Math.min(...p.map(v=>v[i])),Math.max(...p.map(v=>v[i]))])};
+ // Nine storeys at the core of Txagorritxu, ten in Consultas Externas and nine in wing B of Santiago.
+ for(const [id,low,high] of [['hua',32,38],['consultas',35,41],['santiago',23,29]]){const [x,y,z]=box(get(id));assert.ok(y[1]>low&&y[1]<high,id+' '+y[1]);assert.ok(x[1]-x[0]<160&&z[1]-z[0]<215)}
+ // The generic blocks underneath are gone, so nothing shows through the models.
+ for(const [x,z] of [[-1187,-583],[-1215,-500],[-1409,-470],[696,425],[603,390],[650,368],[-770,-1010],[2725,-1562]])
+  assert.ok(!city.b.some(b=>Math.abs(b[1]-x)<200&&Math.abs(b[2]-z)<200&&inside({x,z},b)),x+','+z);
+ assert.ok(city.cleared.length>40)
 });

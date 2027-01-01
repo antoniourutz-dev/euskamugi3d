@@ -1,6 +1,8 @@
 // Short notes for the emblematic places. Dates follow the tourism and heritage
 // pages of Euskadi, the city councils and UNESCO.
 const notes={
+ coach:'Abrió el 16 de marzo de 2015. Dos brazos y un vestíbulo rodean un patio al aire libre con 25 dársenas, bajo una cubierta plegada.',
+ consultas:'Edificio de consultas del Hospital Universitario Araba, abierto en 2013 junto a Txagorritxu.',
  white:'Centro de la ciudad y escenario de la bajada de Celedón cada 4 de agosto. El monumento recuerda la Batalla de Vitoria. Es obra de Gabriel Borrás y se colocó en 1917.',
  catedral:'Iglesia-fortaleza gótica levantada entre finales del siglo XIII y el XIV. Cerraba la muralla por el norte y se visita con sus obras de restauración.',
  nueva:'Templo neogótico construido en dos etapas, de 1907 a 1914 y de 1946 a 1969.',

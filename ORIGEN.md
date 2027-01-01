@@ -176,7 +176,7 @@ La geometría y los horarios secundarios se cargan por operador al activar líne
 
 `public/data/urban-*.json` completa los edificios que faltan en la base de OpenStreetMap y dibuja el suelo urbano. Hay dos procedencias y cada fila lleva su marca:
 
-- `c`: 3.195 volúmenes del Catastro de Álava incluidos en el atlas de la cabina. Solo en Vitoria-Gasteiz.
+- `c`: 3.194 volúmenes del Catastro de Álava incluidos en el atlas de la cabina. Solo en Vitoria-Gasteiz.
 - `e`: manzanas estimadas. Se levantan únicamente junto a portales de OSM que no tienen edificio, entre calles, aceras y zonas verdes. La altura es la mediana del entorno. Su contorno no es una medición.
 
 Portales sin edificio a menos de 9 m, antes y después:
@@ -197,4 +197,4 @@ node --test scripts/urban-test.mjs
 
 `public/data/names-*.json` contiene los ejes de las calles con nombre en las dos lenguas cuando constan. `public/street-names.js` los rotula sobre la calle, evita paradas, vehículos y paneles, y mantiene la posición al mover el mapa. Son datos derivados de OSM bajo ODbL 1.0.
 
-`public/monuments.js` levanta los edificios singulares sobre su planta de OSM. La planta, la orientación y la posición son reales. Las torres, las alturas y la decoración son interpretaciones low-poly. Las parroquias exentas sin modelo propio reciben una versión genérica. Las notas de `public/place-notes.js` proceden de las webs de turismo y patrimonio de Euskadi, los ayuntamientos y la UNESCO.
+`public/monuments.js` levanta los edificios singulares sobre su planta de OSM. La planta, la orientación y la posición son reales. Las torres, las alturas y la decoración son interpretaciones low-poly. Los grandes edificios de Vitoria están en `public/gasteiz.js`. Los pabellones y las plantas de Txagorritxu, Santiago y Consultas Externas salen del proyecto osoki3d, encajados sobre las huellas de OSM (en Consultas Externas coincide el 98 % de la superficie). La estación de autobuses, el Buesa Arena, Mendizorrotza y la estación de tren siguen su huella y fotografías públicas. Las parroquias exentas sin modelo propio reciben una versión genérica. Las notas de `public/place-notes.js` proceden de las webs de turismo y patrimonio de Euskadi, los ayuntamientos y la UNESCO.

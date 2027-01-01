@@ -52,7 +52,7 @@ test('Proyección de día y noche, fachadas locales y malla común',()=>{
  // Walls and roofs share one mesh. Window panes use a second one that glows at night.
  assert.equal(scene.children.length,2);
  for(const mesh of scene.children){const p=mesh.geometry.getAttribute('position');for(let i=0;i<p.count;i++)assert.ok(Number.isFinite(p.getX(i)+p.getY(i)+p.getZ(i)))}
- for(const id of ['catedral','nueva','sanmiguel','sanvicente','espana','parlamento','ajuria','europa','arquillos'])assert.ok(city.models.some(m=>m.id===id),id);
+ for(const id of ['catedral','nueva','sanmiguel','sanvicente','espana','parlamento','ajuria','europa','arquillos','hua','santiago','consultas','coach','buesa','mendi','rail','boulevard'])assert.ok(city.models.some(m=>m.id===id),id);
  let calls=0;
  const noop=(...a)=>{if(!a.every(v=>typeof v!=='number'||Number.isFinite(v)))throw Error('coordenada inválida');calls++};
  const ctx=new Proxy({addColorStop:noop,createLinearGradient(){return this},createRadialGradient(){return this}},{get(target,key){return target[key]||noop}});
