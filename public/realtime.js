@@ -265,6 +265,12 @@ export function forecastTramAt(t,index,stamp=Date.now()/1000,clock){
  if(!v||v.delay==null||![v.x,v.z,v.d].every(Number.isFinite))return null;
  return {...v,gps:false,forecast:true,estimated:true,animating:true,stamp:u.stamp,provider:'Euskotren · previsión de paso'}
 }
+export function scheduledAt(t,clock,stamp=Date.now()/1000){
+ if(t.g||!Number.isFinite(clock)||clock<t.at[0]||clock>t.at.at(-1))return null;
+ const v=vehicleAt(t,clock);
+ if(!v||![v.x,v.z,v.d].every(Number.isFinite))return null;
+ return {...v,gps:false,forecast:false,estimated:true,scheduled:true,animating:true,stamp,provider:'Horario oficial'}
+}
 export function board(trips,sid,time){
   const items=[];
   for(let t of trips){

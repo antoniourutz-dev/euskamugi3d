@@ -11,7 +11,7 @@ import {neutral} from './follow-view.js';
 import {cameraHTML,syncCameras,disposeCamera} from './camera-images.js';
 import {readPlan} from './enlace.js';
 import {primary,schedule,clamp,covered,dateStep} from './network.js';
-import {local,liveIndex,applyUpdates,observedAt,forecastTramAt,smoothPositions,board,download} from './realtime.js';
+import {local,liveIndex,applyUpdates,observedAt,forecastTramAt,scheduledAt,smoothPositions,board,download} from './realtime.js';
 import {icon,colors,lineLabel,type} from './icons.js';
 import {cameraSystem} from './city.js';
 import {cartography} from './overlay.js';
@@ -270,7 +270,7 @@ function describe(item){
  if(item.signal)return item.signal.name;
  if(item.spot)return dir.get(item.spot)?.name||'';
  if(item.place){const p=mob.items.get(item.place);return p.name+' · '+mob.stats(p)}
- if(item.v)return lineLabel(item.v.t.k)+' · '+item.v.t.dest+' · '+(item.v.forecast?'Tranvía estimado · previsión Euskotren · ':item.v.estimated?'Estimación desde GPS · ':'Posición publicada · ')+hms(local(item.v.stamp).time);
+ if(item.v)return lineLabel(item.v.t.k)+' · '+item.v.t.dest+' · '+(item.v.forecast?'Tranvía estimado · previsión Euskotren · '+hms(local(item.v.stamp).time):!item.v.gps?'Posición estimada · horario oficial (sin GPS)':(item.v.estimated?'Estimación desde GPS · ':'Posición publicada · ')+hms(local(item.v.stamp).time));
  return net.stops[item.sid]?.name||''
 }
 function saveLines29(){
@@ -473,12 +473,13 @@ function renderPanel(force=false){
    }else{
      const {t,i,hold}=v;
      const next=net.stops[t.points[i][0]];
-     head+='<small>'+(v.forecast?'Posición estimada · Euskotren (sin GPS)':'Posición publicada · '+esc(t.g?.source||'Operador'))+'</small>';
+     head+='<small>'+(v.forecast?'Posición estimada · Euskotren (sin GPS)':!v.gps?'Posición estimada · Horario oficial (sin GPS)':'Posición publicada · '+esc(t.g?.source||'Operador'))+'</small>';
      body='<div class="nextCall"><small>'+(hold?'En parada':'Próxima parada')+'</small><button class="big" data-sid="'+esc(next.id)+'">'+esc(next.name)+'</button></div>';
      body+=metric(hold?'Salida prevista':'Llegada prevista',v.eta<now-60?'Sin confirmar':hms(v.eta)+' · '+arrivals(v.eta));
      body+=metric('Desvío horario',delayText(v.delay));
      if(v.gps)body+=metric('Lectura GPS',hms(local(t.g.stamp).time)+(t.g.pos.speed!=null?' · '+Math.round(t.g.pos.speed*3.6)+' km/h':''));
      if(v.forecast)body+=metric('Previsión recibida',hms(local(v.stamp).time))+'<p class="warn">Ubicación aproximada a partir de las previsiones de paso de Euskotren. No es una coordenada GPS.</p>';
+     else if(!v.gps)body+='<p class="warn">Ubicación aproximada a partir del horario oficial. Este vehículo no envía coordenadas GPS ahora.</p>';
      body+=(follow?'<div class="followActions"><button type="button" data-center-vehicle>'+icon('focus',17)+'Recentrar</button><button type="button" data-follow="1">Dejar de seguir</button></div><small class="followHint">Arrastra para girar y usa la rueda o pellizca para acercarte.</small>':'<button class="action" data-follow="1">'+icon('focus',18)+'Seguir vehículo</button>');
      if(t.diverted)body+='<p class="warn">'+esc(t.diverted)+' · Hay paradas suspendidas. Se representa el trazado habitual.</p>';
      body+=relatedAlerts(next,pick.k,t);
@@ -492,9 +493,10 @@ function renderPanel(force=false){
    }
  }else{
    const k=pick.k,l=net.lines[k],active=allFleet.filter(v=>v.t.k===k);
-   head='<div class="frow">'+chip(k)+(l.op?'TUVISA':'Euskotren')+'</div><h2>'+esc(nameOf(net,k))+'</h2><small>'+(counts[k]||0)+' viajes · '+active.filter(v=>v.gps).length+' GPS · '+active.filter(v=>v.forecast).length+' estimados</small>';
-   body=relatedAlerts(null,k)+'<h3>Vehículos en directo</h3>';
-   body+=active.map(v=>'<button class="entry" data-trip="'+esc(v.t.uid)+'">'+icon(type(k),19)+'<span>'+esc(v.t.dest)+'<small>'+esc(net.stops[v.t.points[v.i][0]].name)+'</small></span><strong>'+arrivals(v.eta)+'<small>'+(v.forecast?'Posición estimada':'Posición publicada')+'</small></strong></button>').join('')||'<p class="noSignal">'+(initial?'Consultando posiciones…':'Sin posiciones recientes en esta línea. Elige una parada para consultar sus horarios.')+'</p>';
+   const gpsCount=active.filter(v=>v.gps).length,estCount=active.length-gpsCount;
+   head='<div class="frow">'+chip(k)+(l.op?'TUVISA':'Euskotren')+'</div><h2>'+esc(nameOf(net,k))+'</h2><small>'+(counts[k]||0)+' viajes · '+gpsCount+' GPS · '+estCount+' estimados</small>';
+   body=relatedAlerts(null,k)+'<h3>Vehículos en marcha</h3>';
+   body+=active.map(v=>'<button class="entry" data-trip="'+esc(v.t.uid)+'">'+icon(type(k),19)+'<span>'+esc(v.t.dest)+'<small>'+esc(net.stops[v.t.points[v.i][0]].name)+'</small></span><strong>'+arrivals(v.eta)+'<small>'+(v.forecast?'Previsión Euskotren':!v.gps?'Estimado · horario':'Posición publicada')+'</small></strong></button>').join('')||'<p class="noSignal">'+(initial?'Consultando posiciones…':'Sin vehículos en servicio ahora en esta línea. Elige una parada para consultar sus horarios.')+'</p>';
    const ids=new Set();
    let patterns=net.patterns.filter(p=>p.k===k).sort((a,b)=>b.points.length-a.points.length);
    for(let p of patterns)for(let [id] of p.points)ids.add(id);
@@ -667,11 +669,12 @@ function refreshSummary(){
  const rc=advisor?.roadCount||0;
  $('trafikoaCount').textContent=rc||'';$('trafikoaCount').hidden=!rc;
  $('hour').innerHTML=hm(now)+'<small>:'+pad(Math.floor(now%60))+'</small>';
- const n=fleet.length,gps=fleet.filter(v=>v.gps).length,est=fleet.filter(v=>v.forecast).length,show=display.vehicles;
+ const n=fleet.length,gps=fleet.filter(v=>v.gps).length,est=fleet.filter(v=>!v.gps).length,show=display.vehicles;
  report(fleet,initial,!show,{off:!filter.size,otherLive:Math.max(0,allFleet.length-fleet.length)});
- setText('mobileCount',show?(est?gps+' GPS · '+est+' est.':n+' localizados'):'Solo líneas');
- setText('numActive',!filter.size?'Sin líneas visibles':!show?'Solo líneas':est?gps+' GPS · '+est+' tranvías estimados':n===1?'1 vehículo localizado':n?n+' vehículos localizados':initial?'Buscando vehículos…':'Sin posiciones recientes');
- setText('sync',!show?'Activa «Con vehículos» para verlos':!navigator.onLine?'Sin conexión':day!==local().day?'Calendario pendiente de actualizar':!n?'Consulta los horarios en las paradas':'Última lectura · '+hms(local(Math.max(...fleet.map(v=>v.stamp))).time));
+ setText('mobileCount',show?(gps&&est?gps+' GPS · '+est+' est.':gps?gps+' GPS':est?est+' est.':'Sin vehículos'):'Solo líneas');
+ setText('numActive',!filter.size?'Sin líneas visibles':!show?'Solo líneas':gps&&est?gps+' GPS · '+est+' estimados':gps?(gps===1?'1 vehículo GPS':gps+' vehículos GPS'):est?(est===1?'1 vehículo estimado':est+' vehículos estimados'):initial?'Buscando vehículos…':'Sin vehículos en marcha');
+ const gpsStamps=fleet.filter(v=>v.gps).map(v=>v.stamp),fcStamps=fleet.filter(v=>v.forecast).map(v=>v.stamp);
+ setText('sync',!show?'Activa «Con vehículos» para verlos':!navigator.onLine?'Sin conexión':day!==local().day?'Calendario pendiente de actualizar':!n?'Consulta los horarios en las paradas':gpsStamps.length?'Última lectura GPS · '+hms(local(Math.max(...gpsStamps)).time):fcStamps.length?'Última previsión · '+hms(local(Math.max(...fcStamps)).time):'Posiciones estimadas según horario oficial');
  $('alerts').classList.toggle('new',!!idx?.alerts?.length);
  renderFavorites();
  refreshClips();
@@ -711,8 +714,11 @@ function updatePositions(){
  const stamp=Date.now()/1000;
  const gps=motion.sample(liveTrips.filter(t=>t.g).map(t=>observedAt(t,stamp)).filter(Boolean),stamp);
  const forecasts=liveTrips.map(t=>forecastTramAt(t,idx,stamp,now)).filter(Boolean);
- smoothForecast(forecasts,now,true);
- allFleet=gps.concat(forecasts);
+ const seen=new Set([...gps,...forecasts].map(v=>v.t.uid));
+ const scheduled=liveTrips.filter(t=>!seen.has(t.uid)).map(t=>scheduledAt(t,now,stamp)).filter(Boolean);
+ const nonGps=forecasts.concat(scheduled);
+ smoothForecast(nonGps,now,true);
+ allFleet=gps.concat(nonGps);
  fleet=cam.settle(allFleet.filter(v=>filter.has(v.t.k)))
 }
 function loop(time){

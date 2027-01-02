@@ -1,4 +1,4 @@
-import {gpsMotion} from './gps-motion.js';
+import {gpsMotion,advanceEstimated} from './gps-motion.js';
 import {cameraDistance,chase,viewAngle} from './bizi-tour.js';
 import {localGeometry} from './geometry27.js';
 import {atHome,homeView,urbanLayout,smallView} from './city-view.js';
@@ -122,7 +122,8 @@ export function skyView(c,city,select){
    if(!chart&&!frame.journey){canvas.width=W;canvas.height=H}
   }
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  tracked=cam.settle(motion.sample(rawTracked));
+  const nowSec=Date.now()/1000;
+  tracked=cam.settle(motion.sample(rawTracked.filter(v=>v.gps),nowSec).concat(advanceEstimated(rawTracked.filter(v=>!v.gps&&v.estimated),nowSec)));
   const inMotion=tracked.some(v=>v.animating);
   for(const v of tracked){
    if(v.raw.uid===follow&&!suspended){const {x,z}=chase(v);cam.move({x,z})}
@@ -304,7 +305,7 @@ export function skyView(c,city,select){
 
    rawTracked=data.vehicles.filter(v=>net.paths[v.pi]).map(v=>{
     const pos=relative(v);
-    return {raw:v,uid:v.uid,stamp:v.stamp,provider:v.provider,gpsSpeed:v.gpsSpeed,gpsStopped:v.gpsStopped,waiting:v.waiting,mode:v.mode,pi:v.pi,...pos,d:v.d,yaw:along(net.paths[v.pi],v.d).yaw,gps:v.gps,t:{section:['metro_bilbao','euskotren'].includes(net.lines[v.k].operator)&&net.lines[v.k].mode==='rail',guideStop:v.d,op:net.lines[v.k].op,operator:net.lines[v.k].operator,mode:v.mode||net.lines[v.k].mode,k:v.k,label:v.k,path:net.paths[v.pi],dest:v.dest,uid:v.uid,g:v.gps?pos:null,livery:livery[v.op]}}
+    return {raw:v,uid:v.uid,stamp:v.stamp,sampleAt:v.sampleAt,speed:v.speed,provider:v.provider,gpsSpeed:v.gpsSpeed,gpsStopped:v.gpsStopped,waiting:v.waiting,mode:v.mode,pi:v.pi,...pos,d:v.d,yaw:along(net.paths[v.pi],v.d).yaw,gps:v.gps,estimated:!!v.estimated,scheduled:!!v.scheduled,t:{section:['metro_bilbao','euskotren'].includes(net.lines[v.k].operator)&&net.lines[v.k].mode==='rail',guideStop:v.d,op:net.lines[v.k].op,operator:net.lines[v.k].operator,mode:v.mode||net.lines[v.k].mode,k:v.k,label:v.k,path:net.paths[v.pi],dest:v.dest,uid:v.uid,g:v.gps?pos:null,livery:livery[v.op]}}
    });
    if(previous.vehicles!==data.vehicles)dirty=true;
    draw()

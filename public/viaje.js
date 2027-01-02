@@ -1,4 +1,4 @@
-import {isPublished,hasLiveGps} from './live-status.js';
+import {isPublished,isDisplayable,hasLiveGps} from './live-status.js';
 import {fleetPortrait} from './bizi-fleet.js';
 import {lineView} from './line-view.js';
 import {lineGroups,setGroup,groupButtons,mainKeys} from './transit-groups.js';
@@ -605,7 +605,7 @@ $('tabs27').onclick=e=>{
 function rows27(items,title,more=true){
  const content=items.slice(0,page).map(p=>{
   const id=selectionList.push(p)-1;
-  const desc=p.uid?'Posición publicada'+' · '+(p.waiting?'Pendiente de salida':p.next)+(p.delay!=null?' · '+(p.mirror?'Estimado · horario':minutes(p.delay)):''):
+  const desc=p.uid?(p.gps?'GPS · '+(p.provider||'Operador'):'Estimado · horario')+' · '+(p.waiting?'Pendiente de salida':p.next)+(p.delay!=null?' · '+(p.mirror?'Horario publicado':minutes(p.delay)):''):
    (p.times?.filter(t=>drawn.set.has(t[0])&&(variant==null||variant===t[5])).slice(0,2).map(([k,t])=>k+' · '+fmt(t)).join('  /  ')||p.lines.filter(k=>drawn.set.has(k)).slice(0,4).join(' · '));
   return `<button class="townItem" data-urban="${id}">${p.uid?chip(p):icon('pin',17)}<span>${esc(p.dest||p.name)}<small>${esc(desc)}</small></span></button>`
  }).join('');
@@ -635,15 +635,18 @@ function gpsHintMeta(enabled){
  const otherLive=vehicles.filter(v=>isPublished(v)&&(!v.remote||!d3)&&!set.has(v.k)).length;
  return {off,scheduleOnly,opLabel,otherLive}
 }
-function liveHintHTML(meta,n){
- if(n>0||meta.off||livePending||busy||!networkReady)return '';
+function liveHintHTML(meta,gpsCount,estCount){
+ if(gpsCount>0||meta.off||livePending||busy||!networkReady)return '';
  const cityLive=active==='bi'?'Metro, Cercanías y Bizkaibus':'Dbus y Cercanías';
+ if(estCount>0){
+  return `<div class="liveHint" data-kind="estimated"><b>En movimiento por horario oficial (sin GPS)</b><p>${esc(meta.opLabel||'Esta selección')} no envía coordenadas GPS ahora. Mostramos ${estCount} ${estCount===1?'vehículo estimado':'vehículos estimados'} en ámbar según horario.</p><button type="button" class="wxOpenBtn" data-live-gps>${icon('radar',16)} Ver líneas con GPS (${cityLive})</button></div>`
+ }
  if(meta.scheduleOnly){
   return `<div class="liveHint" data-kind="schedule"><b>Solo horarios en esta selección</b><p>${esc(meta.opLabel||'Este servicio')} no publica ubicación GPS en directo. Puedes consultar las salidas en <strong>Paradas</strong>.</p><button type="button" class="wxOpenBtn" data-live-gps>${icon('radar',16)} Ver líneas con GPS (${cityLive})</button></div>`
  }
- return `<div class="liveHint" data-kind="empty"><b>${esc(meta.opLabel||'Esta selección')} sin posiciones GPS ahora</b><p>El operador no envía coordenadas en este momento. Puedes ver horarios en <strong>Paradas</strong> o activar las redes con GPS en vivo.</p><button type="button" class="wxOpenBtn" data-live-gps>${icon('radar',16)} Ver líneas con GPS (${cityLive})</button></div>`
+ return `<div class="liveHint" data-kind="empty"><b>${esc(meta.opLabel||'Esta selección')} sin vehículos activos ahora</b><p>Puedes ver próximas salidas en <strong>Paradas</strong> o activar las redes con GPS en vivo.</p><button type="button" class="wxOpenBtn" data-live-gps>${icon('radar',16)} Ver líneas con GPS (${cityLive})</button></div>`
 }
-function lineCards(lines,q,filter,liveByKey=new Map(),hintHtml=''){
+function lineCards(lines,q,filter,gpsByKey=new Map(),estByKey=new Map(),hintHtml=''){
  const list=lines,groups=lineGroups(Object.values(net.lines));
  const row=l=>{
   const hasAlert=alertsForLine(l.k).length>0;
@@ -653,8 +656,9 @@ function lineCards(lines,q,filter,liveByKey=new Map(),hintHtml=''){
  const sections=lineGroups(list).map(({id,label,ico,items})=>{
   const family=groups.find(g=>g.id===id).items;
   const count=family.filter(l=>picker.allows(l.k)).length;
-  const liveInGroup=family.reduce((sum,l)=>sum+(liveByKey.get(l.k)||0),0);
-  const tag=liveInGroup?' · <b class="gpsTag">'+liveInGroup+' GPS</b>':family.every(l=>!hasLiveGps(l.operator))?' · Solo horarios':!count&&family.some(l=>liveOpsNow.has(l.operator))?' · Con GPS':'';
+  const gpsInGroup=family.reduce((sum,l)=>sum+(gpsByKey.get(l.k)||0),0);
+  const estInGroup=family.reduce((sum,l)=>sum+(estByKey.get(l.k)||0),0);
+  const tag=gpsInGroup&&estInGroup?' · <b class="gpsTag">'+gpsInGroup+' GPS</b> · <span class="estTag">'+estInGroup+' est.</span>':gpsInGroup?' · <b class="gpsTag">'+gpsInGroup+' GPS</b>':estInGroup?' · <span class="estTag">'+estInGroup+' est.</span>':family.every(l=>!hasLiveGps(l.operator))?' · Horario':!count&&family.some(l=>liveOpsNow.has(l.operator))?' · Con GPS':'';
   const open=!!q||!!operator||expandedGroups.has(id);
   const title=esc(label);
   return '<section class="service30"><div class="group30">'+
@@ -699,7 +703,9 @@ async function fitLine(){
 function lineHeader(){
  const box=$('route27'),l=net?.lines[solo];
  show('route27',!!l);if(!l){box.innerHTML='';return}
- const counts=vehicles.filter(v=>v.k===solo&&(!v.remote||!d3)&&(variant==null||v.variant===variant)).length;
+ const inLine=vehicles.filter(v=>isDisplayable(v)&&v.k===solo&&(!v.remote||!d3)&&(variant==null||v.variant===variant));
+ const gpsLine=inLine.filter(v=>isPublished(v)).length,estLine=inLine.length-gpsLine;
+ const fleetSummary=gpsLine&&estLine?`${gpsLine} GPS · ${estLine} est.`:gpsLine?`${gpsLine} GPS`:estLine?`${estLine} est.`:'0 en marcha';
  const options=l.variants.map((id,i)=>{
   const p=net.patterns[id],a=net.stops[p.points[0][0]],b=net.stops[p.points.at(-1)[0]];
   return `<option value="${id}" ${variant===id?'selected':''}>${i+1} · ${esc(a.name+' → '+b.name)} · ${p.points.length} paradas</option>`
@@ -708,7 +714,7 @@ function lineHeader(){
  const lineAlerts=alertsForLine(solo);
  const mirrorNote=l.operator==='euskotren'&&(l.k==='TR'||urbanStatus.some(s=>s.op==='euskotren'&&s.mirror))?'<small class="mirrorNote">Euskotren · el feed RT puede reflejar el horario teórico sin desvío real.</small>':'';
  box.innerHTML=`<div>${chip(l)}<b>${esc(opName[l.operator])}</b><button data-back27 aria-label="Volver a todas las líneas">${icon('x',19)}</button></div>
-  <h3>${esc(l.name)}</h3><small>${l.count} paradas · ${counts} en marcha · ${esc([...sources].join(' / '))}</small>
+  <h3>${esc(l.name)}</h3><small>${l.count} paradas · ${fleetSummary} · ${esc([...sources].join(' / '))}</small>
   ${mirrorNote}
   ${lineAlerts.map(a=>'<p class="warn26">'+esc(a.text||a.title)+'</p>').join('')}
   <select id="sense27" aria-label="Sentido y recorrido"><option value="">Todos los recorridos</option>${options}</select>
@@ -765,39 +771,42 @@ function drawFleet(reset){
   drawn={lines,enabled,set,ss,filtered}
  }
  const {lines,enabled,set,ss,filtered}=drawn;
- const visible=vehicles.filter(p=>isPublished(p)&&(!p.remote||solo&&!d3||following===p.uid&&!d3)&&(p.uid===following||set.has(p.k)&&(!pattern||p.variant===variant)));
+ const visible=vehicles.filter(p=>isDisplayable(p)&&(!p.remote||solo&&!d3||following===p.uid&&!d3)&&(p.uid===following||set.has(p.k)&&(!pattern||p.variant===variant)));
  shownVehicles=visible;
- if(following&&!vehicles.some(v=>v.uid===following&&isPublished(v)))following=null;
+ if(following&&!vehicles.some(v=>v.uid===following&&isDisplayable(v)))following=null;
  lastLiveMeta=gpsHintMeta(enabled);
  timeView.update(visible.filter(nearZone),!networkReady||livePending||(busy&&!vehicles.length),!display.vehicles,lastLiveMeta);
  const choice={service:selected?.service?selected:null,stopKeys:pattern?pattern.points.map(p=>p[0]):null,explicit:picker.custom()||!!operator,sid:selected?.key,uid:selected?.uid,k:selected?.k||solo||(enabled.length===1?enabled[0]:null),pi:pattern?.pi};
  map.paint({weather:urbanLayers.weather,mobility:urbanLayers.frame(),vehicles:display.vehicles?visible:[],stops:filtered,line:routeLine,follow:following,net,enabled,choice,solo,variant:pattern?.pi},reset);
  if(reset){
-  const shown=visible.filter(nearZone),n=shown.length;
+  const shown=visible.filter(nearZone),gpsCount=shown.filter(v=>isPublished(v)).length,estCount=shown.length-gpsCount;
   const off=lastLiveMeta.off;
   linked.disabled=false;linked.dataset.off=String(off);
   linked.querySelector('b').textContent='Elegir líneas';
-  $('linkedCount30').textContent=off?'Líneas apagadas':enabled.length+(enabled.length===1?' línea · ':' líneas · ')+(lastLiveMeta.scheduleOnly?'solo horarios':n+' localizados');
-  $('urbanCount').textContent=off?'Líneas apagadas. Usa «Mostrar» en un grupo o elige «Principales».':n?n+(n===1?' posición publicada':' posiciones publicadas'):livePending?'Consultando posiciones en directo…':lastLiveMeta.scheduleOnly?'Solo horarios oficiales (sin GPS del operador). Consulta las paradas.':'Sin posiciones GPS en estas líneas. Consulta las paradas o activa otras redes.';
+  $('linkedCount30').textContent=off?'Líneas apagadas':enabled.length+(enabled.length===1?' línea · ':' líneas · ')+(gpsCount&&estCount?gpsCount+' GPS · '+estCount+' est.':gpsCount?gpsCount+' GPS':estCount?estCount+' est.':'sin vehículos');
+  $('urbanCount').textContent=off?'Líneas apagadas. Usa «Mostrar» en un grupo o elige «Principales».':gpsCount&&estCount?`${gpsCount} con GPS · ${estCount} estimados por horario`:gpsCount?`${gpsCount} ${gpsCount===1?'posición GPS publicada':'posiciones GPS publicadas'}`:estCount?`${estCount} ${estCount===1?'vehículo estimado':'vehículos estimados'} por horario (sin GPS)`:livePending?'Consultando posiciones en directo…':lastLiveMeta.scheduleOnly?'Sin salidas activas ahora en estas líneas. Consulta las paradas.':'Sin vehículos en marcha ahora en estas líneas. Consulta las paradas o activa otras redes.';
   if(busy&&enabled.some(k=>!net.lines[k].paths.length))$('urbanCount').textContent='Cargando líneas seleccionadas…';
   selectionList=[];lineHeader();
-  const liveByKey=new Map();
-  for(const p of shown)liveByKey.set(p.k,(liveByKey.get(p.k)||0)+1);
-  const hintHtml=liveHintHTML(lastLiveMeta,n);
+  const gpsByKey=new Map(),estByKey=new Map();
+  for(const p of shown){
+   const target=isPublished(p)?gpsByKey:estByKey;
+   target.set(p.k,(target.get(p.k)||0)+1)
+  }
+  const hintHtml=liveHintHTML(lastLiveMeta,gpsCount,estCount);
   let s='';
   if(tab==='lines'){
    const filter=Object.keys(net.lines).length>4?`<div class="scope27"><button data-op="" aria-pressed="${!operator}">Toda la red</button>${[...new Set(Object.values(net.lines).map(l=>l.operator))].filter(o=>['renfe_bi','renfe_ss','euskotren','metro_bilbao','bilbobus','dbus','bizkaibus','ekialdebus','pesa'].includes(o)).map(op=>`<button data-op="${op}" aria-pressed="${op===operator}">${esc(op==='euskotren'&&active==='ss'?'Topo':op==='ekialdebus'?'Ekialdebus':op==='pesa'?'PESA':opName[op])}</button>`).join('')}</div>`:'';
-   s=lineCards(lines,q,filter,liveByKey,hintHtml);
+   s=lineCards(lines,q,filter,gpsByKey,estByKey,hintHtml);
    if(q&&ss.length)s+=rows27(ss.slice(0,8),'Paradas');
    if(!lines.length&&!ss.length&&q)s+='<p class="fine">No hay coincidencias. Prueba otra línea, parada o destino.</p>'
   }else if(tab==='fleet'){
    const byKey=new Map();
    for(const p of shown){if(!byKey.has(p.k))byKey.set(p.k,[]);byKey.get(p.k).push(p)}
-   s='<div class="fleet30">'+lineGroups(lines).map(group=>{
-    const fleet=group.items.flatMap(l=>byKey.get(l.k)||[]);
+   s=(hintHtml||'')+'<div class="fleet30">'+lineGroups(lines).map(group=>{
+    const fleet=group.items.flatMap(l=>byKey.get(l.k)||[]).sort((a,b)=>Number(!!b.gps)-Number(!!a.gps));
     return fleet.length?rows27(fleet,group.label):''
    }).join('')+'</div>';
-   if(!shown.length)s+=hintHtml||'<p class="fine">Sin posiciones recientes con estos filtros. Puedes consultar los horarios en Paradas.</p>'
+   if(!shown.length)s=hintHtml||'<p class="fine">Sin vehículos en marcha con estos filtros. Puedes consultar los horarios en Paradas.</p>'
   }else if(line){
    const parts=pattern?[pattern]:line.variants.map(id=>net.patterns[id]);
    const byKey=new Map(stops.map(s=>[s.key,s])),seen=new Set(),places=[];
@@ -908,9 +917,10 @@ function showSelection(){
    (p.url?'<p><a rel="noopener noreferrer" target="_blank" href="'+esc(p.url)+'">'+esc(p.urlLabel||'Ficha oficial')+' ↗</a></p>':'')+
    '<button class="minor26" data-endpoint="origin">Salir desde aquí</button><button class="go26" data-endpoint="target">Cómo llegar</button>'
  }else if(p.uid){
-  const v=vehicles.find(v=>v.uid===p.uid&&isPublished(v));
+  const v=vehicles.find(v=>v.uid===p.uid&&isDisplayable(v));
+  const liveGps=v&&isPublished(v);
   html='<div class="fleetHeading">'+chip(p)+`<h3>Hacia ${esc(p.dest)}</h3></div>`+
-   (v?`<small>Posición publicada · ${esc(v.provider||'Operador')} · ${fmt(local(v.stamp).time)} · ${v.mirror?'Estimado · horario':v.delay==null?'Horario':minutes(v.delay)}</small><div class="nextCall"><small>${v.waiting?'Pendiente de salida':'Próxima parada'}</small><b>${esc(v.next)}</b></div>${following?`<div class="followActions"><button data-refocus>${icon('focus',17)} Recentrar</button><button data-unfollow>Dejar de seguir</button></div><small class="followHint">${d3?'Arrastra para girar. Desplaza la vista con dos dedos o con Mayús y arrastre.':'Arrastra para cambiar el encuadre.'} El vehículo seguirá en pantalla.</small>`:'<button class="minor26" data-refocus>Seguir vehículo</button>'}<button class="minor26" data-code="${esc(v.k)}">Ver línea completa</button>`:'<small>Sin posición reciente para este vehículo.</small>')+
+   (v?`<small>${liveGps?`Posición publicada · ${esc(v.provider||'Operador')} · ${fmt(local(v.stamp).time)} · ${v.mirror?'Horario publicado':v.delay==null?'Horario':minutes(v.delay)}`:`Posición estimada · Horario oficial (sin GPS)${v.delay!=null&&!v.mirror?' · '+minutes(v.delay):''}`}</small>${liveGps?'':'<p class="envNote">Posición aproximada calculada a partir del horario oficial. No es una coordenada GPS.</p>'}<div class="nextCall"><small>${v.waiting?'Pendiente de salida':'Próxima parada'}</small><b>${esc(v.next)}</b></div>${following?`<div class="followActions"><button data-refocus>${icon('focus',17)} Recentrar</button><button data-unfollow>Dejar de seguir</button></div><small class="followHint">${d3?'Arrastra para girar. Desplaza la vista con dos dedos o con Mayús y arrastre.':'Arrastra para cambiar el encuadre.'} El vehículo seguirá en pantalla.</small>`:'<button class="minor26" data-refocus>Seguir vehículo</button>'}<button class="minor26" data-code="${esc(v.k)}">Ver línea completa</button>`:'<small>Sin posición reciente para este vehículo.</small>')+
    (routeLine?`<small>${esc(routeLine.operator)} · ${fmt(routeLine.depart)} – ${fmt(routeLine.arrive)} · ${routeLine.mirror?'Estimado · horario':routeLine.delay==null?'Horario':minutes(routeLine.delay)}</small>
    <button class="go26" data-endpoint="target">Ir a ${esc(routeLine.alight.name)}</button>`:'')
  }else{
@@ -1096,14 +1106,14 @@ worker.onmessage=({data:d})=>{
  if(d.kind==='reload'){refresh(true);return}
  if(d.kind==='vehicle'){if(selected?.uid===d.line.uid){routeLine=d.line;drawFleet(true)}return}
  if(d.kind==='fleet'&&!d.status){
-  const changed=vehicles.length!==d.vehicles.length||vehicles.some((p,i)=>p.uid!==d.vehicles[i].uid||p.stamp!==d.vehicles[i].stamp);
+  const changed=vehicles.length!==d.vehicles.length||vehicles.some((p,i)=>p.uid!==d.vehicles[i].uid||p.stamp!==d.vehicles[i].stamp||p.gps!==d.vehicles[i].gps);
   vehicles=d.vehicles;drawFleet(changed);return
  }
  busy=false;loading(false);
  if(d.kind==='error')return fail(d.message);
  if(d.status){urbanStatus=d.status;sourceRows(d.status)}
  if(d.kind==='fleet'){
-  const first=!networkReady,hasLocal=d.vehicles.some(v=>!v.remote);
+  const first=!networkReady,hasLocal=d.vehicles.some(v=>!v.remote&&isPublished(v));
   clearTimeout(earlyTimer);earlyTimer=0;
   if(first&&!hasLocal){
    nextCheck=Date.now()+2400;
@@ -1150,7 +1160,7 @@ worker.onerror=()=>fail('No se pudo completar la consulta. Vuelve a cargar la p�
 setInterval(refresh,3750);
 function expireReadings(){
  if(mode==='urban'){
-  const recent=vehicles.filter(v=>isPublished(v));
+  const recent=vehicles.filter(v=>isDisplayable(v));
   if(recent.length!==vehicles.length){vehicles=recent;drawFleet(true)}
   else timeView.update(shownVehicles.filter(nearZone),!networkReady||livePending,!display.vehicles,lastLiveMeta)
  }else if(mode==='results'&&result?.tracking){

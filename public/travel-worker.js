@@ -11,7 +11,7 @@ import {sceneData} from './geometry27.js';
 import {municipal,hasRT} from './metropolitan.js';
 import {alternatives,positions,clockAt,vehicleFeed} from './tracking.js';
 import {networkAtlas} from './network27.js';
-import {patterns,vitoriaRuns,areaRuns,regionalRuns,publishedPosition,ride,fresh,extractAlerts} from './services26.js';
+import {patterns,vitoriaRuns,areaRuns,regionalRuns,position,ride,fresh,extractAlerts} from './services26.js';
 import {journeyEngine,evaluateLink} from './through.js';
 const programs=new Map(),graphs=new Map(),raw={},fetched={},pending={},base='/data/';
 const limit=(promise,ms)=>Promise.race([promise,new Promise(resolve=>setTimeout(resolve,ms))]);
@@ -308,7 +308,7 @@ async function load(q,withStreet){
 function displayFleet(id,includeStops,q){
  const observed=Date.now()/1000,t=clockAt(sceneDay,local(observed)),vehicles=[],stops=new Map();
  for(const r of scene){
-  const p=publishedPosition(r,t,observed);
+  const p=position(r,t,observed);
   if(!sceneAtlas.byPath.has(r.path))continue;
   if(p)vehicles.push({...p,variant:sceneAtlas.byPattern.get(r.points),remote:!commuter(r.op)&&town(p.x,p.z)!==sceneTown,pi:sceneAtlas.byPath.get(r.path)});
   if(includeStops)for(let i=0;i<r.stops.length;i++){

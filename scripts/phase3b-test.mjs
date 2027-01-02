@@ -10,11 +10,12 @@ import {serviceResults} from '../public/service-data.js';
 import {healthCategories,dutyLink,prettyHealthName,formatPhone,nearbyHealth,nearestHealthSummary} from '../public/health-data.js';
 import {nearestAirStation,formatAirSummary,formatPollenSummary,pollenCities} from '../public/env-data.js';
 import {shouldQueryNora,parseNoraItems} from '../public/nora.js';
-import {fixTtl,isPublished,hasLiveGps,liveStatus} from '../public/live-status.js';
+import {fixTtl,isPublished,isEstimated,isDisplayable,hasLiveGps,liveStatus} from '../public/live-status.js';
 import {mainKeys} from '../public/transit-groups.js';
 import {positions} from '../public/tracking.js';
-import {makeRun,publishedPosition} from '../public/services26.js';
-import {gpsMotion} from '../public/gps-motion.js';
+import {makeRun,position,publishedPosition} from '../public/services26.js';
+import {gpsMotion,advanceEstimated} from '../public/gps-motion.js';
+import {scheduledAt} from '../public/realtime.js';
 import {imprecise,mapImprecise} from '../public/map-position.js';
 import {parseEuskalmetAlerts} from '../public/weather-alerts.js';
 import {layers as metroLayers,readLayer,filterLayer} from '../public/layers28.js';
@@ -637,6 +638,81 @@ test('Estado GPS honesto (Solo horarios, otras líneas vivas) y cobertura inicia
  assert.match(vj,/data-live-gps/);
  assert.match(vj,/liveHintHTML/)
 });
+
+test('Modo híbrido GPS + estimados por horario: position(), advanceEstimated(), scheduledAt() e isDisplayable()',()=>{
+ const now=1800000000;
+ const path=[[0,0,0],[0,900,900]];
+ const baseRun={uid:'bi|bilbobus|01|1',op:'bilbobus',k:'01',dest:'Arangoiti',source:'GTFS',
+  path,stops:[{name:'Plaza Circular'},{name:'Arangoiti'}],points:[['a',0],['b',900]],
+  at:[0,0,900,900],times:[0,0,900,900],deltas:[null,null,null,null]};
+ const est=position(baseRun,300,now);
+ assert.ok(est,'position() devuelve vehículo estimado cuando falta GPS');
+ assert.equal(est.gps,false);
+ assert.equal(est.estimated,true);
+ assert.equal(est.scheduled,true);
+ assert.equal(est.sampleAt,now);
+ assert.ok(est.speed>0,'calcula velocidad positiva entre paradas');
+ assert.equal(publishedPosition(baseRun,300,now),undefined,'publishedPosition() sigue siendo estrictamente GPS');
+ assert.equal(isPublished(est,now),false);
+ assert.equal(isEstimated(est),true);
+ assert.equal(isDisplayable(est,now),true);
+
+ const withFix={...baseRun,fix:{x:1,z:420,d:420,stamp:now-10,source:'CTB · Bizkaibus',speed:7}};
+ const live=position(withFix,300,now);
+ assert.equal(live.gps,true);
+ assert.equal(live.estimated,false);
+ assert.equal(live.scheduled,false);
+ assert.equal(live.provider,'CTB · Bizkaibus');
+ assert.equal(isPublished(live,now),true);
+
+ const moved=advanceEstimated([{...est,path},{...live,path}],now+5);
+ assert.equal(moved.length,1,'advanceEstimated() solo procesa vehículos estimados sin GPS');
+ assert.ok(moved[0].d>est.d&&moved[0].z>est.z&&moved[0].animating);
+ const capped=advanceEstimated([{...est,path}],now+500);
+ assert.ok(capped[0].d<=est.d+est.speed*35+1e-6,'advanceEstimated() acota la extrapolación a 35 s');
+
+ const vgTrip={uid:'vg|tuvisa|1',id:'t1',k:'L1',dest:'Circular',path,
+  points:[['s1',0,1],['s2',900,2]],at:[100,100,1000,1000],times:[100,100,1000,1000]};
+ const vgEst=scheduledAt(vgTrip,400,now);
+ assert.ok(vgEst&&!vgEst.gps&&!vgEst.forecast&&vgEst.estimated&&vgEst.scheduled&&vgEst.animating);
+ assert.equal(scheduledAt(vgTrip,50,now),null,'fuera del horario del viaje devuelve null');
+ assert.equal(scheduledAt({...vgTrip,g:{x:0,z:100,d:100,stamp:now}},400,now),null,'nunca pisa un viaje con GPS real')
+});
+
+test('liveStatus() y la UI diferencian GPS (verde) vs Estimado por horario (ámbar)',()=>{
+ const now=Date.now()/1000;
+ const makeEl=()=>({dataset:{},textContent:'',title:'',attrs:{},classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v}});
+ const els={live:makeEl(),liveLabel:makeEl(),liveReading:makeEl()};
+ const prevDoc=globalThis.document;
+ try{
+  globalThis.document={getElementById:id=>els[id]};
+  const update=liveStatus(()=>{});
+  const gpsV={uid:'g1',gps:true,stamp:now-4,provider:'Metro Bilbao',x:10,z:20};
+  const estV={uid:'e1',gps:false,estimated:true,scheduled:true,x:30,z:40};
+  const estV2={uid:'e2',gps:false,estimated:true,scheduled:true,x:50,z:60};
+
+  update([gpsV,estV],false,false);
+  assert.equal(els.live.dataset.state,'ready');
+  assert.equal(els.liveLabel.textContent,'En directo');
+  assert.match(els.liveReading.textContent,/1 GPS · 1 est\./);
+
+  update([estV,estV2],false,false);
+  assert.equal(els.live.dataset.state,'forecast');
+  assert.equal(els.liveLabel.textContent,'Estimado · horario');
+  assert.equal(els.liveReading.textContent,'2 vehículos · sin GPS');
+ }finally{
+  if(prevDoc===undefined)delete globalThis.document;else globalThis.document=prevDoc
+ }
+ for(const page of ['public/viaje.html','public/mapa.html']){
+  const html=read(page,'utf8');
+  assert.match(html,/class="tramForecast"><\/i>Estimado/,page);
+  assert.match(html,/class="gps"><\/i>GPS/,page)
+ }
+ const sky=read('public/sky26.js','utf8');
+ assert.match(sky,/advanceEstimated/);
+ assert.match(sky,/estimated:!!v\.estimated/)
+});
+
 
 
 

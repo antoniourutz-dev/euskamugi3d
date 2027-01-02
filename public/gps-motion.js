@@ -72,3 +72,19 @@ export function gpsMotion({ttl=100,duration=3,predictWindow=45}={}){
  }
  return {sample,reset(){states.clear()}}
 }
+// Smoothly project timetable-estimated vehicles along their route path between worker ticks.
+export function advanceEstimated(rows,now=Date.now()/1000){
+ const out=[];
+ for(const v of rows){
+  if(v.gps||!v.estimated||![v.x,v.z,v.d].every(Number.isFinite))continue;
+  const path=v.path??v.t?.path,speed=Number.isFinite(v.speed)&&v.speed>0?v.speed:0;
+  const elapsed=Number.isFinite(v.sampleAt)?clamp(now-v.sampleAt,0,35):0;
+  if(!path?.length||path.length<2||speed<=.05||elapsed<=0){
+   out.push({...v,animating:speed>.05});continue
+  }
+  const maxD=path.at(-1)[2],d=clamp(v.d+speed*elapsed,0,maxD);
+  const a=along(path,v.d),p=along(path,d);
+  out.push({...v,x:p.x+v.x-a.x,z:p.z+v.z-a.z,d,yaw:p.yaw,animating:d<maxD})
+ }
+ return out
+}

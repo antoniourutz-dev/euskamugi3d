@@ -1,5 +1,5 @@
-import {gpsMotion} from './gps-motion.js';
-import {isPublished} from './live-status.js';
+import {gpsMotion,advanceEstimated} from './gps-motion.js';
+import {isDisplayable} from './live-status.js';
 import {miniature} from './bizi-fleet.js';
 import {positionLayer,positionZoom,locationPreview,imprecise,mapImprecise} from './map-position.js';
 import {urbanLayout,zoomAtScale,metresPerPixel} from './city-view.js';
@@ -142,7 +142,7 @@ export function chart({select,pick,chooseCity,switchCity,show2d}){
   if(l.points.length){view=l.points;extent(view,17);L.popup({autoPan:false}).setLatLng(ll(view[0])).setContent(esc((l.k||'A pie')+' · '+l.from)).openOn(map)}
  }
  function vehicles(arr,follow){
-  arr=arr.filter(v=>isPublished(v));
+  arr=arr.filter(v=>isDisplayable(v));
   if(trip&&frame.journey===trip&&!$('sky').hidden){frame={...frame,vehicles:arr};scene?.paint(frame);return}
   motionRows=arr;motionFollow=follow;cancelAnimationFrame(motionFrame);motionFrame=0;
   renderVehicles();
@@ -150,7 +150,8 @@ export function chart({select,pick,chooseCity,switchCity,show2d}){
  function renderVehicles(){
   motionFrame=0;
   if(scene||$('land').hidden)return;
-  const arr=motion.sample(motionRows.map(v=>({...v,path:frame.net?.paths?.[v.pi]}))),follow=motionFollow;
+  const nowSec=Date.now()/1000,mapped=motionRows.map(v=>({...v,path:frame.net?.paths?.[v.pi]}));
+  const arr=motion.sample(mapped.filter(v=>v.gps),nowSec).concat(advanceEstimated(mapped.filter(v=>!v.gps&&v.estimated),nowSec)),follow=motionFollow;
   const keep=new Set();
   let followed=null;
   for(const v of arr){

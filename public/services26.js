@@ -207,7 +207,7 @@ export function ride(r,i,j,regional=false,buffer=0){
   delay:r.deltas?.[i*2+1]??null,endDelay:r.deltas?.[j*2]??null,mirror:!!r.scheduleMirror,stamp:r.stamp,buffer,notice:r.notice,
   board:r.stops[i],alight:r.stops[j],via,points:cutPath(r.path,a,b)}
 }
-export function position(r,t,now=r.fix?.stamp){
+export function position(r,t,now=r.fix?.stamp??Date.now()/1000){
  const fix=r.fix&&fresh(r.fix.stamp,now,fixTtl(r.fix.source))?r.fix:null;
  const waiting=t<r.at[0]-10;
  if(waiting&&!(r.op.startsWith('renfe_')&&fix&&fix.d<180&&t>=r.at[0]-900)||t>r.at.at(-1)+30)return;
@@ -215,10 +215,10 @@ export function position(r,t,now=r.fix?.stamp){
  let k=fix?r.points.findIndex(q=>q[1]>=fix.d-20):i;
  while(k>=0&&k<r.stops.length&&r.skip?.has(k))k++;
  if(k>=r.stops.length)return;
- return {waiting,uid:r.uid,k:r.k,op:r.op,mode:transport(r.op,r.k),x:p.x,z:p.z,gps:!!fix,stamp:fix?.stamp,provider:fix?.source,d:fix?.d??d,speed:fix?0:(linePoint(r,t+2).d-d)/2,gpsSpeed:fix?.speed??fix?.pos?.speed,gpsStopped:fix?.status===1,source:r.source,delay:r.deltas?.[2*k]??null,mirror:!!r.scheduleMirror,next:r.stops[k<0?r.stops.length-1:k].name,dest:r.dest}
+ return {waiting,uid:r.uid,k:r.k,op:r.op,mode:transport(r.op,r.k),x:p.x,z:p.z,gps:!!fix,estimated:!fix,scheduled:!fix,stamp:fix?.stamp,sampleAt:now,provider:fix?.source,d:fix?.d??d,speed:fix?0:(linePoint(r,t+2).d-d)/2,gpsSpeed:fix?.speed??fix?.pos?.speed,gpsStopped:fix?.status===1,source:r.source,delay:r.deltas?.[2*k]??null,mirror:!!r.scheduleMirror,next:r.stops[k<0?r.stops.length-1:k].name,dest:r.dest}
 }
 
-// Keep schedule projection available to the route math, but never publish it as a vehicle.
+// Keep schedule projection available to the route math, but never publish it as a GPS fix.
 export function publishedPosition(r,t,now=Date.now()/1000){
  const f=r.fix;
  if(!f||![f.x,f.z,f.d].every(Number.isFinite)||!fresh(f.stamp,now,fixTtl(f.source)))return;
