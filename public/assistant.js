@@ -119,6 +119,7 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
   if(wxAlerts.length)body+=wxAlerts.map(a=>`<div class="wxAlert" data-level="${esc(a.level)}"><b>${icon('warning',16)} ${esc(formatWeatherAlert(a))}</b>${a.description?`<small>${esc(a.description)}</small>`:''}${a.url?'<small>'+link(a.url,'Boletín oficial')+'</small>':''}</div>`).join('');
   const hours=Array.from({length:5},(_,i)=>Math.floor(now/3600)*3600+i*3600);
   if(hour)body+='<div class="horizon">'+hours.map(t=>{const w=weatherAt(weather,day,t);return '<span>'+hm(t)+'<b>'+(met(w)||'–')+'</b><small>'+rain(w)+'</small></span>'}).join('')+'</div>';
+  body+='<button type="button" class="wxOpenBtn" data-assistant="forecast" aria-haspopup="dialog">'+icon('cloud',17)+'Previsión 7 días · Euskalmet</button>';
   body+='<button class="action" data-assistant="plan">'+icon('directions',17)+' Cuándo salir y cómo ir</button>';
   const alerts=idx?.alerts||[];
   if(alerts.length)body+='<button class="contextRow" data-assistant="alerts">'+icon('bell',17)+'<span>'+alerts.length+(alerts.length===1?' aviso del servicio real':' avisos del servicio real')+'<small>Moveuskadi · Consultar detalles</small></span>'+icon('right',14)+'</button>';
@@ -126,7 +127,7 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
   body+='<h3 id="assistantRoad">Cortes e incidencias · 24 h</h3><button class="backContext" aria-pressed="'+showMinor+'" data-assistant="minor">'+icon('layers',15)+(showMinor?'Mostrar solo avisos destacados':'Ver todas las obras y citas en el mapa')+'</button>'+ (road.map(card).join('')||'<p>'+(feeds.get('works')?.ok?'Sin avisos fechados en la capa consultada.':'Capa municipal sin datos recientes.')+'</p>');
   if(recentOnly&&!sim)body+='<p class="fine">Open Data Euskadi · Cobertura parcial de avisos recientes. Alguno puede haber finalizado.</p>';
   if(sim)body+='<p class="fine">Los sucesos recientes de Trafikoa solo afectan a los viajes en vivo.</p>';
-  body+='<h3>Última consulta</h3><div class="dataState">'+[['weather',weather?.source||'Meteorología'],['weather/alerts/vg','Avisos meteo'],['works','Ayuntamiento'],['incidents',recentOnly?'Euskadi · avisos recientes':'Trafikoa'],['events/'+day,'Kulturklik']].map(([key,title])=>'<p>'+title+'<span>'+status(key)+'</span></p>').join('')+'</div><button class="backContext" data-assistant="reload">'+icon('radar',16)+' Actualizar fuentes</button><p class="fine">'+(weather?.source==='AEMET'?link('https://www.aemet.es/es/eltiempo/prediccion/municipios/horas/vitoria-gasteiz-id01059','Predicción de AEMET'):link('https://open-meteo.com/','Tiempo de Open-Meteo'))+' · '+link('https://www.aemet.es/es/eltiempo/prediccion/avisos?k=pva','Avisos AEMET')+' · '+link('https://www.kulturklik.euskadi.eus/','Kulturklik')+'</p>';
+  body+='<h3>Última consulta</h3><div class="dataState">'+[['weather',weather?.source||'Meteorología'],['weather/alerts/vg','Avisos meteo'],['works','Ayuntamiento'],['incidents',recentOnly?'Euskadi · avisos recientes':'Trafikoa'],['events/'+day,'Kulturklik']].map(([key,title])=>'<p>'+title+'<span>'+status(key)+'</span></p>').join('')+'</div><button class="backContext" data-assistant="reload">'+icon('radar',16)+' Actualizar fuentes</button><p class="fine">'+(weather?.source==='AEMET'?link('https://www.aemet.es/es/eltiempo/prediccion/municipios/horas/vitoria-gasteiz-id01059','Predicción de AEMET'):link('https://open-meteo.com/','Tiempo de Open-Meteo'))+' · '+link('https://www.euskalmet.euskadi.eus/','Euskalmet')+' · '+link('https://www.kulturklik.euskadi.eus/','Kulturklik')+'</p>';
   return {head,body}
  }
  function focus(p){
@@ -146,6 +147,7 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
    const p=get().pick?.detail;
    switch(d.assistant){
     case 'all': all();break;
+    case 'forecast':import('./weather-screen.js').then(m=>m.openWeatherScreen('vg')).catch(()=>{});break;
     case 'minor':showMinor=!showMinor;stamp='';tick();break;
     case 'alerts':$('alerts').click();break;
     case 'reload':reload(true);tick();break;

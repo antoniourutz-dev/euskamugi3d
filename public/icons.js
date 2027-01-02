@@ -73,7 +73,7 @@ export const lineLabel=k=>k==='A'||k==='B'?'BEI '+k:/^\d+$/.test(k)?'L'+k:k;
 export const type=k=>k.startsWith('TG')?'tram':'bus';
 export function makeSprites(){
  const sprites={};
- for(let kind of ['flag','warning','tram','bus','bike','taxi','camera','parking','secure','traffic','cycling','rail','plane','pin','walk','star','church','palace','museum','stadium','health','dea','shop','theatre','bridge','leaf','castle','tower']){
+ for(let kind of ['flag','warning','tram','bus','bike','taxi','camera','parking','secure','traffic','cycling','rail','plane','pin','walk','star','church','palace','museum','stadium','health','dea','water','toilet','charge','lift','accessible','repair','shop','theatre','bridge','leaf','castle','tower']){
   let img=new Image();
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(icon(kind,40).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll('currentColor','#071824').replace('1.85','2.3'));
   sprites[kind]=img

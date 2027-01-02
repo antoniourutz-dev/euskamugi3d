@@ -27,7 +27,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="EuskaMugi 3D">
 <link rel="stylesheet" href="/pwa.css"><link rel="stylesheet" href="/map29.css"><link rel="stylesheet" href="/map-position.css"><link rel="stylesheet" href="/lib/leaflet.css"><link rel="stylesheet" href="/mobile.css"><script defer src="/pwa.js"></script>
-<link rel="stylesheet" href="/zones.css"><link rel="stylesheet" href="/services.css"><link rel="stylesheet" href="/map-tools.css">
+<link rel="stylesheet" href="/zones.css"><link rel="stylesheet" href="/services.css"><link rel="stylesheet" href="/weather-screen.css"><link rel="stylesheet" href="/map-tools.css">
 <script type="module" src="/zone-entry.js"></script>
 <link rel="stylesheet" href="/bizi-map.css">
 </head>
@@ -53,7 +53,7 @@
   <nav class="cities27" aria-label="Mapas metropolitanos"><a href="/viaje.html?ciudad=bi"><span data-icon="blocks"></span>Bilbao 3D</a><a href="/viaje.html?ciudad=ss"><span data-icon="blocks"></span>Donostia 3D</a></nav>
   <div id="results" aria-live="polite" hidden></div>
   <div id="tabs"><button id="transportTab" aria-pressed="true">Transporte</button><button id="mobTab" aria-pressed="false">Movilidad<span id="mobNum" hidden></span></button></div>
-  <div id="mobBody" hidden><button type="button" class="svcLaunch" id="servicesOpen" aria-haspopup="dialog"><span data-icon="radar"></span>Servicios cercanos</button><button type="button" class="svcLaunch" id="trafikoaOpen"><span data-icon="warning"></span>Incidencias · Trafikoa<b id="trafikoaCount" hidden></b></button><div id="mobList"></div><button id="near" class="extra"><span data-icon="locate"></span>Cerca de mí</button></div>
+  <div id="mobBody" hidden><button type="button" class="svcLaunch" id="servicesOpen" aria-haspopup="dialog"><span data-icon="radar"></span>Servicios cercanos</button><button type="button" class="svcLaunch" id="weatherOpen" aria-haspopup="dialog"><span data-icon="cloud"></span>El tiempo · 7 días</button><button type="button" class="svcLaunch" id="trafikoaOpen"><span data-icon="warning"></span>Incidencias · Trafikoa<b id="trafikoaCount" hidden></b></button><div id="mobList"></div><button id="near" class="extra"><span data-icon="locate"></span>Cerca de mí</button></div>
   <div id="layerBody">
    <div id="favStops" class="favStrip" hidden></div>
    <div class="lineManage" role="group" aria-label="Líneas visibles"><button id="main29">Principales</button><button id="showAll">Todas</button><button id="none29">Ocultar todas</button></div>

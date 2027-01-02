@@ -9,6 +9,8 @@ import {forecast,weatherAt,weatherName} from './context.js';
 import {operatorLive,updateRow,eta,status} from './link-live.js';
 import {layers,layerSelection,brand,locations,ageOK,photoAge,readLayer,filterLayer,terminals} from './layers28.js';
 import {activeWeatherAlerts,formatWeatherAlert} from './weather-alerts.js';
+import {fetchHealth,nearbyHealth,dutyLink,formatPhone} from './health-data.js';
+import {categories as svcCategories,nearbyServices as buildOsmServices} from './service-data.js';
 const $=id=>document.getElementById(id);
 const show=(id,on)=>$(id).hidden=!on;
 const press=(b,yes)=>b.setAttribute('aria-pressed',String(yes));
@@ -37,6 +39,9 @@ function credit(c,k,w,alerts=[]){
  if(k==='taxi')return city+' · Paradas oficiales. No se publica la cola de taxis.';
  if(k==='bike')return 'GBFS · '+(c==='bi'?link('BilbaoBizi','https://bilbao.publicbikesystem.net/customer/gbfs/v3.0/gbfs.json')+' · '+link('BizkaiBizi','https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_bw/gbfs.json'):link('dBizi','https://sansebastian.publicbikesystem.net/customer/gbfs/v3.0/gbfs.json'))+'<br>Actualización cada 45 s. Se ocultan recuentos de más de 5 min.';
  if(k==='incident')return link('Ayuntamiento de '+codes[c],c==='bi'?'https://www.bilbao.eus/':'https://www.donostia.eus/')+' · '+link('Trafikoa',sources.tr)+'<br>Avisos de hoy y tráfico del entorno. Las obras pueden tener un horario limitado.';
+ if(k==='pharmacy'){const d=dutyLink(c);return link('Directorio de farmacias · Open Data Euskadi','https://opendata.euskadi.eus/')+' · '+link(d.label,d.url)+'<br>Los turnos de guardia oficiales se consultan en el colegio provincial.'}
+ if(k==='dea')return link('Registro Vasco de DEA · Dpto. de Salud','https://opendata.euskadi.eus/catalogo/-/registro-vasco-de-desfibriladores/')+'<br>Actualización mensual. Ante una emergencia llama al 112.';
+ if(k==='services')return link('OpenStreetMap · ODbL','https://www.openstreetmap.org/copyright')+'<br>Fuentes de agua, aseos públicos, ascensores, plazas PMR y puntos de recarga.';
  if(k==='weather'){
   const base=w?.source==='AEMET'?link('AEMET','https://www.aemet.es/')+' · Predicción municipal':link('Open-Meteo','https://open-meteo.com/')+' · Previsión horaria local';
   const warnSrc=alerts[0]?.source==='Euskalmet'?link('Euskalmet','https://www.euskalmet.euskadi.eus/'):link('Avisos AEMET','https://www.aemet.es/es/eltiempo/prediccion/avisos?k=pva');
@@ -48,34 +53,39 @@ function credit(c,k,w,alerts=[]){
 }
 function weatherCard(city,w,alerts=[]){
  const {day,time}=local(),cur=weatherAt(w,day,time);
+ const moreBtn=`<button type="button" class="wxOpenBtn" data-action="forecast" aria-haspopup="dialog">${icon('cloud',17)}Previsión 7 días · Euskalmet</button>`;
  const banners=alerts.map(a=>`<div class="wxAlert" data-level="${esc(a.level)}"><b>${icon('warning',16)} ${esc(formatWeatherAlert(a))}</b>${a.description?`<small>${esc(a.description)}</small>`:''}${a.url?'<small>'+link('Boletín oficial',a.url)+'</small>':''}</div>`).join('');
- if(!cur)return banners;
+ if(!cur)return moreBtn+banners;
  const series=Array.from({length:8},(_,i)=>weatherAt(w,day,time+i*3600));
  const next=series.slice(0,3).filter(Boolean);
  const tip=next.some(h=>h.code>=95)?'Se prevén tormentas. Prioriza trayectos con espera a cubierto.':
   next.some(h=>h.gust>=50)?'Se esperan rachas fuertes. Valora viajar en transporte público.':
   next.some(h=>h.mm>=.2||h.prob>=60)?'Lluvia probable. Reduce los tramos a pie y deja margen para los transbordos.':
   next.some(h=>h.temp<=2)?'Temperatura baja. Deja margen para los tramos a pie.':'Consulta la previsión de la hora a la que volverás antes de elegir la bici.';
- return `${banners}<article class="weather28">
+ return `${moreBtn}${banners}<article class="weather28">
   <div class="temp28">${icon(wt(cur),43)}<strong>${unit(cur.temp,'°')}</strong><span>${codes[city]}<b>${weatherName(cur)}</b></span></div>
   <div class="metrics28"><div>Precipitación<b>${cur.mm!=null?cur.mm+' mm':'—'}</b></div><div>Viento<b>${unit(cur.wind,' km/h')}</b></div><div>Rachas<b>${unit(cur.gust,' km/h')}</b></div></div>
   <p>${tip}</p></article><h3 class="sub28">Próximas horas</h3>${series.map((h,i)=>h?`<div class="hour28"><b>${i?hm((Math.floor(time/3600)+i)*3600):'Ahora'}</b>${icon(wt(h),18)}<span>${weatherName(h)}</span><b>${unit(h.temp,'°')}</b><em>${h.prob!=null?unit(h.prob,' %'):h.mm!=null?h.mm+' mm':'—'}</em></div>`:'').join('')}<p class="fine">La última columna indica probabilidad de precipitación o cantidad prevista en mm.</p>`
 }
-const shortInfo=p=>p.kind==='camera'?[p.sub,p.road].filter(Boolean).join(' · '):p.kind==='taxi'?p.hours||p.area||p.sub:p.kind==='bike'?p.sub+(p.src==='bw'&&p.area?' · '+p.area:''):p.kind==='incident'?p.category+' · '+p.sub:p.capacity?p.capacity+' plazas':'Rotación';
+const shortInfo=p=>p.kind==='camera'?[p.sub,p.road].filter(Boolean).join(' · '):p.kind==='taxi'?p.hours||p.area||p.sub:p.kind==='bike'?p.sub+(p.src==='bw'&&p.area?' · '+p.area:''):p.kind==='incident'?p.category+' · '+p.sub:['pharmacy','dea','services'].includes(p.kind)?(p.sub||p.category||''):p.capacity?p.capacity+' plazas':'Rotación';
 function detail(p){
  const stamp=p.at&&Number.isFinite(p.at)?(p.queried?'Consulta ':'Lectura ')+clock(p.at,now()-p.at>86400):'';
  const fields=p.kind==='parking'?[['Libres',p.value??'—'],['Capacidad',p.capacity||'—']]:p.kind==='bike'?[['Bicis',p.bikes??'—'],['Huecos',p.docks??'—']]:[];
  const facts=p.kind==='incident'?[p.detail,p.end&&'Hasta el '+p.end.split('-').reverse().join('/')]:
  p.kind==='taxi'?[p.hours?'Horario '+p.hours:'Parada de taxi',p.capacity&&p.capacity+' plazas teóricas','Sin información de taxis en espera.']:
  p.kind==='parking'?[p.sub,stamp,p.queried&&p.value!=null?'Sin hora de medición':'',p.value==null?'Sin recuento reciente':'']:
- p.kind==='bike'?[p.sub,stamp,p.value==null?p.badge:'']:[p.sub,p.road,p.detail];
+ p.kind==='bike'?[p.sub,stamp,p.value==null?p.badge:'']:
+ ['pharmacy','dea','services'].includes(p.kind)?[p.sub]:[p.sub,p.road,p.detail];
  const terminal=['air','rail'].includes(p.kind);
- return `<div class="head28"><span>${icon(p.ico,18)}${esc(p.kind==='incident'?p.category:layers[p.kind][0])}</span>${terminal?'':'<button aria-label="Cerrar ficha" data-action="close">×</button>'}</div>
+ return `<div class="head28"><span>${icon(p.ico,18)}${esc(p.kind==='incident'||p.kind==='services'?p.category||layers[p.kind][0]:layers[p.kind][0])}</span>${terminal?'':'<button aria-label="Cerrar ficha" data-action="close">×</button>'}</div>
  <h2>${esc(p.name)}</h2>
  ${fields.length?`<div class="metrics28">${fields.map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('')}</div>`:''}
  <p>${esc(facts.filter(Boolean).join(' · '))}</p>
+ ${p.phone?`<p><a class="svcCall" href="tel:${esc(p.phone)}">${icon('phone',16)} Llamar · ${esc(formatPhone(p.phone))}</a></p>`:''}
+ ${p.kind==='dea'?'<p class="envNote">En emergencia llama al <a href="tel:112">112</a>. Registro Vasco de DEA (actualización mensual, Dpto. de Salud).</p>':''}
  ${p.kind==='camera'?`<button class="camera28" data-action="enlarge" aria-label="Ampliar fotografía" disabled><img id="photo28" hidden alt="Cámara de ${esc(p.name)}"><span>${icon('full',19)}</span></button><div class="caption28"><span id="photoState28" role="status">Consultando la cámara…</span><button data-action="photo" aria-label="Actualizar foto">${icon('restart',17)}</button></div>`:''}
  ${p.kind==='incident'?'':`<div class="actions28"><button data-action="target">${icon('directions',17)}Cómo llegar</button><button data-action="origin">Salir desde aquí</button></div>`}
+ ${p.url&&['pharmacy','dea','services'].includes(p.kind)?`<div class="official28">${link(p.urlLabel||'Ficha oficial',p.url)}</div>`:''}
  ${terminal?`<div class="official28">${p.kind==='rail'?link('Panel oficial de Adif','https://www.adif.es/w/'+(p.id==='05451'?'05451-bilbao-concordia':p.c==='bi'?'13200-bilbao-abando-i-p':'11511-donostia-s-sebastian')):link('Accesos · Aena','https://www.aena.es/es/'+(p.c==='bi'?'bilbao':'san-sebastian')+'/como-llegar/autobus.html')+' · '+link('Vuelos','https://www.aena.es/es/infovuelos.html')}</div>`:''}`
 }
 export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
@@ -108,7 +118,10 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   for(const k of keys)if(pinKinds.includes(k))on?enabled.add(k):enabled.delete(k);
   updateButtons();url();rememberLayers();
   invalidate();
-  if(on)for(const k of keys)if(feedKeys.includes(k))refreshPins(k)
+  if(on)for(const k of keys){
+   if(feedKeys.includes(k))refreshPins(k);
+   ensureLayerData(k)
+  }
  }
  async function refreshPins(k,force=false){
   const state=stateFor(k),r=rev;
@@ -130,8 +143,9 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
    }
   }
  }
- let city='',kind='',catalogue=[],live=null,report=null,wxAlerts=[],weatherStamp=0,forecastBusy=false,forecastError=false;
+ let city='',kind='',catalogue=[],healthItems=[],serviceItems=[],live=null,report=null,wxAlerts=[],weatherStamp=0,forecastBusy=false,forecastError=false;
  let point=null,rows=[],ref=null,provider='',available=false,returning=false,msg='',busy=false,catalogueFail=false,catalogueBusy=false;
+ let healthBusy=false,healthFail=false,servicesBusy=false,servicesFail=false;
  let rev=0,serial=0,next=0,nextWeather=0,limit=35,key='',prevKind='parking';
  let photoURL='',photoToken=0,photoStamp='',photoWhen=0,photoBusy=false,photoDue=0,photoError=false;
  let suburban=true,terminalId='',board,rt,worker,dir='salidas',boardDay,trainDue=0;
@@ -246,10 +260,46 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   }catch{if(r===rev)catalogueFail=true}
   finally{if(r===rev){catalogueBusy=false;if(kind)render();else invalidate()}}
  }
+ async function loadHealthLayer(){
+  if(!city||healthBusy||healthItems.length)return;
+  const r=rev,target=city;healthBusy=true;healthFail=false;
+  if(kind==='pharmacy'||kind==='dea')render();
+  try{
+   const hd=await fetchHealth(target);
+   if(r!==rev)return;
+   if(!hd?.rows)throw Error();
+   healthItems=nearbyHealth(hd,target,townCentre(target)).map(row=>{
+    const p=row.place;
+    return {id:'h-'+p.service,kind:row.kind,src:'health',c:target,name:row.title||p.name,x:p.x,z:p.z,sub:p.sub,area:'',ico:p.ico,phone:p.phone||'',schedule:p.schedule||'',url:p.url,urlLabel:p.urlLabel,duty:p.duty,q:row.query}
+   })
+  }catch{if(r===rev)healthFail=true}
+  finally{if(r===rev){healthBusy=false;if(kind==='pharmacy'||kind==='dea')render();else invalidate()}}
+ }
+ async function loadServicesLayer(){
+  if(!city||servicesBusy||serviceItems.length)return;
+  const r=rev,target=city;servicesBusy=true;servicesFail=false;
+  if(kind==='services')render();
+  try{
+   const data=await read('/data/services-'+target+'.json');
+   if(r!==rev)return;
+   serviceItems=buildOsmServices(data,target,townCentre(target)).map(row=>{
+    const p=row.place;
+    return {id:'sv-'+p.service,kind:'services',cat:row.kind,src:'osm',c:target,name:p.name,x:p.x,z:p.z,sub:p.sub||row.label,category:row.label,area:'',ico:p.ico,url:p.url,urlLabel:'Ficha en OpenStreetMap',q:row.query}
+   })
+  }catch{if(r===rev)servicesFail=true}
+  finally{if(r===rev){servicesBusy=false;if(kind==='services')render();else invalidate()}}
+ }
+ function ensureLayerData(k){
+  if(k==='pharmacy'||k==='dea')loadHealthLayer();
+  else if(k==='services')loadServicesLayer()
+ }
+ const sourceCatalogue=k=>['rail','air'].includes(k)?terminals(city):['pharmacy','dea'].includes(k)?healthItems:k==='services'?serviceItems:catalogue;
  async function reload(){
   if(!kind)return;
   if(isHub())return loadBoard();
   if(kind==='weather')return weather();
+  if(kind==='pharmacy'||kind==='dea'){healthItems=[];return loadHealthLayer()}
+  if(kind==='services'){serviceItems=[];return loadServicesLayer()}
   directory();
   if(kind==='camera')return loadPhoto();
   if(dynamic())return refreshPins(kind,true)
@@ -258,7 +308,7 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   if(!enabled.size)return null;
   if(frameCache)return frameCache;
   const keys=[...enabled].sort((a,b)=>Number(b===kind)-Number(a===kind));
-  const buckets=keys.map(k=>k===kind?rows:readLayer(city,k,['rail','air'].includes(k)?terminals(city):catalogue,stateFor(k).data,now(),ref||townCentre(city)));
+  const buckets=keys.map(k=>k===kind?rows:readLayer(city,k,sourceCatalogue(k),stateFor(k).data,now(),ref||townCentre(city)));
   return frameCache={points:interleave(buckets),selected:enabled.has(kind)?point:null,active:keys}
  }
  function fitPoints(){if(rows.length)fit(rows.map(p=>[p.x,p.z]));else center()}
@@ -285,8 +335,10 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
  function controls(){
   const numeric=['bike','parking'].includes(kind),providers=kind==='bike'&&city==='bi'?['bi','bw']:kind==='camera'&&city==='bi'?['ay','df','gv']:kind==='incident'?['ct','tr']:[];
   const button=(code,label,pressed)=>`<button data-option="${code}" aria-pressed="${pressed}">${label}</button>`;
+  const svcFilter=kind==='services'?`<select aria-label="Filtrar por tipo de servicio"><option value="">Todos los servicios</option>${Object.entries(svcCategories).map(([k,[label]])=>`<option value="${k}" ${k===provider?'selected':''}>${esc(label)}</option>`).join('')}</select>`:'';
   $('options28').innerHTML=(kind==='bike'?button('take','Recoger',!returning)+button('give','Devolver',returning):'')+
    (numeric?button('free',kind==='parking'?'Con plazas':'Disponibles',available):'')+
+   svcFilter+
    (providers.length?`<select aria-label="Filtrar por fuente"><option value="">${kind==='bike'?'Ambas redes':'Todas las fuentes'}</option>${providers.map(k=>`<option value="${k}" ${k===provider?'selected':''}>${brand(k,city)}</option>`).join('')}</select>`:'');
   $('options28').hidden=!$('options28').innerHTML;
   press($('near28'),!!ref)
@@ -296,7 +348,8 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   if(!kind)return;
   frameCache=null;
   const wet=kind==='weather',hub=isHub(),numeric=['bike','parking'].includes(kind);
-  const all=readLayer(city,kind,hub?terminals(city):catalogue,live,now(),ref||townCentre(city),returning);
+  const isHealth=kind==='pharmacy'||kind==='dea',isSvc=kind==='services';
+  const all=readLayer(city,kind,sourceCatalogue(kind),live,now(),ref||townCentre(city),returning);
   rows=filterLayer(all,query.value,provider,available);
   if(hub){
    if(kind==='rail'&&suburban&&board?.stations?.length)rows=board.stations.map(s=>({...rows[0],...s,detail:s.id==='05451'?'C4 · C5':s.id==='13200'?'C1 · C2 · C3':'C1 · Atotxa'}));
@@ -309,17 +362,20 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   }
   const timed=live&&ageOK(live.stamp,now(),kind==='incident'?540:180);
   const known=rows.filter(p=>p.value!=null).length;
+  const loadingExtra=isHealth&&healthBusy&&!healthItems.length||isSvc&&servicesBusy&&!serviceItems.length;
   const state=hub?(busy?'Consultando servicios…':kind==='rail'?(suburban?'Renfe · Cercanías':'Renfe · Media y larga distancia')+(board?.backup?' · Copia local':''):'Autobús del aeropuerto · Horarios'):
    wet?(report?'Previsión · '+clock(weatherStamp):forecastBusy?'Consultando previsión…':'Sin previsión disponible'):
-   (catalogueBusy&&!catalogue.length&&kind!=='incident'||dynamic()&&busy&&!live)?'Consultando datos…':
-   rows.length+' '+(rows.length===1?{bike:'estación',parking:'aparcamiento',taxi:'parada',camera:'cámara',incident:'aviso'}:{bike:'estaciones',parking:'aparcamientos',taxi:'paradas',camera:'cámaras',incident:'avisos'})[kind]+
+   (loadingExtra||catalogueBusy&&!catalogue.length&&!isHealth&&!isSvc&&kind!=='incident'||dynamic()&&busy&&!live)?'Consultando datos…':
+   rows.length+' '+(rows.length===1?{bike:'estación',parking:'aparcamiento',taxi:'parada',camera:'cámara',incident:'aviso',pharmacy:'farmacia',dea:'desfibrilador',services:'servicio'}:{bike:'estaciones',parking:'aparcamientos',taxi:'paradas',camera:'cámaras',incident:'avisos',pharmacy:'farmacias',dea:'desfibriladores',services:'servicios'})[kind]+
    (numeric?' · '+known+' con datos':'')+(timed?' · '+clock(live.stamp):'');
   $('state28').textContent=state;
-  show('reload28',dynamic()||wet||hub||catalogueFail);
+  show('reload28',dynamic()||wet||hub||catalogueFail||isHealth&&healthFail||isSvc&&servicesFail);
   $('reload28').disabled=wet?forecastBusy:busy;
   const missing=live?.missing?.map(k=>brand(k,city)).join(' y ');
   warning(wet?(forecastError?'No se ha podido renovar la previsión.':''):hub?'':
-   catalogueFail&&kind!=='incident'?'No se ha podido abrir el catálogo de puntos.':msg||
+   isHealth&&healthFail?'No se ha podido consultar el registro oficial de Salud.':
+   isSvc&&servicesFail?'No se ha podido cargar el catálogo de servicios urbanos.':
+   catalogueFail&&!isHealth&&!isSvc&&kind!=='incident'?'No se ha podido abrir el catálogo de puntos.':msg||
    (missing?'Sin respuesta de '+missing+'. Cobertura parcial.':live?.partial?'Trafikoa solo ofrece avisos recientes.':live&&!timed?'Lecturas pendientes de actualización.':''));
   $('mapKey28').innerHTML=icon(layers[kind][1],17)+`<b>${esc(wet?sky.textContent+' · '+weatherName(timeAt(report)):kind==='bike'?returning?'Huecos libres':'Bicis disponibles':kind==='parking'?'Plazas libres':layers[kind][0])}</b>`+(numeric?'<i></i> Sin dato':'');
   const wx=wet?activeWx():[];
@@ -331,7 +387,7 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
      <span class="ico28">${icon(p.ico,19)}</span><span class="name28"><b>${esc(p.name)}</b><small>${km(p.dist)} · ${esc(shortInfo(p))}</small></span>
      ${p.badge?`<span class="badge28">${esc(p.badge)}</span>`:'<span class="arrow28">›</span>'}</button>`).join('')+
     (rows.length>limit?`<button data-action="more" class="more28">Ver más · ${rows.length-limit} restantes</button>`:'')+
-    (!rows.length&&!busy&&!catalogueBusy&&!msg&&!catalogueFail?`<p class="fine">${query.value||provider||available?'Ningún resultado con estos filtros.':'Sin avisos publicados para esta zona.'}</p>`:'')
+    (!rows.length&&!busy&&!loadingExtra&&!catalogueBusy&&!msg&&!catalogueFail?`<p class="fine">${query.value||provider||available?'Ningún resultado con estos filtros.':'Sin puntos disponibles para esta zona.'}</p>`:'')
   }
   show('detail28',!!point);
   if(point&&(kind!=='camera'&&!hub||key!==point.id)){const chooseTerminal=hub&&rows.length>1?'<div class="dirs28 switch29">'+rows.map(s=>`<button data-station="${esc(s.id)}" aria-pressed="${s.id===point.id}">${esc(s.name.replace('Bilbao ',''))}<br>${esc(s.detail)}</button>`).join('')+'</div>':'';
@@ -368,16 +424,24 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   panel.style.setProperty('--ac',color);
   $('mapKey28').style.setProperty('--ac',color);
   show('filter28',kind!=='weather'&&!isHub());
-  query.placeholder=({bike:'Estación, barrio o red',taxi:'Calle o parada',camera:'Cámara, vía o municipio',incident:'Carretera, obra o zona',parking:'Buscar aparcamiento'})[kind]||'';
+  query.placeholder=({bike:'Estación, barrio o red',taxi:'Calle o parada',camera:'Cámara, vía o municipio',incident:'Carretera, obra o zona',parking:'Buscar aparcamiento',pharmacy:'Farmacia, calle o barrio',dea:'Centro, calle o desfibrilador',services:'Fuente, aseo, ascensor, PMR o recarga'})[kind]||'';
   query.setAttribute('aria-label','Buscar en '+label);
+  ensureLayerData(kind);
   controls();render();
   if(dynamic())refreshPins(kind);
   else if(kind!=='weather'||!report)reload()
  }
+ function showLayer(k,subCat=''){
+  if(!city||!Object.hasOwn(layers,k))return;
+  change(k,false,true);
+  if(subCat&&k==='services'){provider=subCat;controls();render()}
+  position()
+ }
  function stop(){
   rev++;serial++;release();worker?.terminate();worker=null;
   enabled.clear();feeds.clear();frameCache=null;
-  city=kind='';point=report=ref=live=null;wxAlerts=[];rows=[];catalogue=[];catalogueBusy=catalogueFail=forecastBusy=forecastError=busy=false;
+  city=kind='';point=report=ref=live=null;wxAlerts=[];rows=[];catalogue=[];healthItems=[];serviceItems=[];
+  catalogueBusy=catalogueFail=healthBusy=healthFail=servicesBusy=servicesFail=forecastBusy=forecastError=busy=false;
   sky.classList.remove('hasWxAlert');
   show('mode28',false);show('sky28',false);show('mobility28',false);show('mapKey28',false);
   show('legend27',true);show('transport27',true);show('sources26',true);
@@ -393,7 +457,10 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   const {shared,keys}=layerSelection(c,params,remembered);
   for(const k of keys)enabled.add(k);
   weather();directory();change(initial,true,!shared);
-  for(const k of enabled)if(feedKeys.includes(k))refreshPins(k)
+  for(const k of enabled){
+   if(feedKeys.includes(k))refreshPins(k);
+   ensureLayerData(k)
+  }
  }
  function tick(){
   if(!city||document.hidden)return;
@@ -435,6 +502,7 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   }
   if(b.dataset.pos!=null){choose(rows[+b.dataset.pos]);return}
   switch(b.dataset.action){
+   case 'forecast':import('./weather-screen.js').then(m=>m.openWeatherScreen(city)).catch(()=>{});break;
    case 'close':release();point=null;render();$('scr').scrollTop=0;break;
    case 'origin':case 'target':if(point)plan(b.dataset.action,point);break;
    case 'more':limit+=45;render();break;
@@ -466,9 +534,9 @@ export function mobility({paint,focus,center,fit,showPanel,plan,transit}){
   const m=e.target.closest('button')?.dataset.mode;
   if(m&&!!kind!==(m==='mobility'))change(kind?'':enabled.values().next().value||prevKind,false,!kind&&enabled.size>0)
  };
- sky.onclick=()=>change('weather');
+ sky.onclick=()=>import('./weather-screen.js').then(m=>m.openWeatherScreen(city)).catch(()=>change('weather'));
  setInterval(tick,6000);
  document.addEventListener('visibilitychange',tick);
  window.addEventListener('online',()=>{for(const t of feeds.values())t.due=0;nextWeather=0;tick()});
- return {open,stop,change,choose,frame,fitPoints,position,get current(){return point},get kind(){return kind},get weather(){return report},get wxAlerts(){return wxAlerts}}
+ return {open,stop,change,showLayer,choose,frame,fitPoints,position,get current(){return point},get kind(){return kind},get weather(){return report},get wxAlerts(){return wxAlerts}}
 }

@@ -835,7 +835,13 @@ function stopEnvHTML(c,p){
 }
 async function findServices(anchor,initialKind=''){
  const {services}=await import('./services.js');
- services({city:active,anchor:anchor||map.reference(),initialKind,view:p=>selectObject({...p,spot:'service'}),plan:p=>beginTrip(true,'target',p)})
+ services({city:active,anchor:anchor||map.reference(),initialKind,
+  showLayer:k=>{
+   clearSelection();fold(false);
+   const target=k==='pharmacy'||k==='dea'?k:'services';
+   urbanLayers.showLayer(target,target==='services'&&k&&k!=='services'?k:'')
+  },
+  view:p=>selectObject({...p,spot:'service'}),plan:p=>beginTrip(true,'target',p)})
 }
 $('servicesOpen').onclick=()=>findServices();
 
@@ -1038,7 +1044,7 @@ function refresh(force=false){
   if(mode==='urban')worker.postMessage({kind:'fleet',id:request});
   return
  }
- nextCheck=Date.now()+30000;
+ nextCheck=Date.now()+(mode==='urban'?15000:30000);
  if(mode==='urban'){
   const wanted=demand();lastDemand=JSON.stringify(wanted);
   busy=true;worker.postMessage({kind:'town',id:request,c:active,day:local().day,...wanted,})
@@ -1065,15 +1071,17 @@ worker.onmessage=({data:d})=>{
  if(d.kind==='error')return fail(d.message);
  if(d.status){urbanStatus=d.status;sourceRows(d.status)}
  if(d.kind==='fleet'){
-  const first=!networkReady;
-  if(first){
-   nextCheck=Date.now()+1800;
-   clearTimeout(earlyTimer);
-   earlyTimer=setTimeout(()=>{if(mode==='urban'&&!busy)refresh(true)},1850)
+  const first=!networkReady,hasLocal=d.vehicles.some(v=>!v.remote);
+  clearTimeout(earlyTimer);earlyTimer=0;
+  if(first&&!hasLocal){
+   nextCheck=Date.now()+2400;
+   earlyTimer=setTimeout(()=>{if(mode==='urban'&&!busy)refresh(true)},2450)
+  }else if(hasLocal){
+   livePending=false;
+   if(first)nextCheck=Date.now()+12000
   }else{
-   clearTimeout(earlyTimer);earlyTimer=0;
-   livePending=d.status.some(s=>s.staleIds)&&!d.vehicles.some(v=>!v.remote);
-   if(livePending)earlyTimer=setTimeout(()=>{if(livePending){livePending=false;drawFleet(true)}},12000)
+   livePending=d.status.some(s=>s.staleIds);
+   if(livePending)earlyTimer=setTimeout(()=>{if(livePending){livePending=false;drawFleet(true)}},10000)
   }
   if(d.net){
    net=d.net;picker.load(net);

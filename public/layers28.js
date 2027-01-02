@@ -6,6 +6,7 @@ import {norm} from './regional.js';
 export const layers={
  parking:['Aparcar','parking','#89c7ff'],bike:['Bicis','bike','#61efc5'],taxi:['Taxis','taxi','#ffda7c'],
  camera:['Cámaras','camera','#b9acff'],incident:['Incidencias','warning','#ffab87'],weather:['Tiempo','cloud','#84dbff'],
+ pharmacy:['Farmacias','health','#58e2b5'],dea:['DEA','dea','#ff7c8a'],services:['Servicios','water','#7cd2ff'],
  rail:['Tren','rail','#f3b4ff'],air:['Aeropuerto','plane','#93ceff']
 };
 // URL choices only apply to their city. A saved empty selection deliberately hides all pins.
@@ -14,7 +15,7 @@ export function layerSelection(city,params,stored){
  const choices=shared?params.get('capas').split(','):stored;
  return {shared,keys:[...new Set((Array.isArray(choices)?choices:[]).filter(k=>k!=='weather'&&Object.hasOwn(layers,k)))]}
 }
-export const brand=(src,c)=>({bi:'BilbaoBizi',bw:'BizkaiBizi',ss:'dBizi',ay:'GeoBilbao',df:'Bizkaimove',gv:'Trafikoa',tr:'Trafikoa',ct:c==='bi'?'Ayto. de Bilbao':'Ayto. de Donostia',rail:'Renfe · Adif',air:'Aena'})[src]||(c==='bi'?'GeoBilbao':'GeoDonostia');
+export const brand=(src,c)=>({bi:'BilbaoBizi',bw:'BizkaiBizi',ss:'dBizi',ay:'GeoBilbao',df:'Bizkaimove',gv:'Trafikoa',tr:'Trafikoa',ct:c==='bi'?'Ayto. de Bilbao':'Ayto. de Donostia',rail:'Renfe · Adif',air:'Aena',health:'Open Data Euskadi',osm:'OpenStreetMap'})[src]||(c==='bi'?'GeoBilbao':'GeoDonostia');
 export const ageOK=(t,now,ttl)=>Number.isFinite(t)&&now-t>=-60&&now-t<=ttl;
 export const photoAge=(date,now)=>!date?'unknown':ageOK(Date.parse(date)/1000,now,900)?'recent':'old';
 const good=v=>Number.isInteger(v)&&v>=0;
@@ -24,7 +25,7 @@ export function locations(c,raw){
   const area=a.area||locality(c,x,z),sub=brand(a.src,c);
   let name=a.name;
   if(a.kind==='incident'&&name===name.toUpperCase())name=name.slice(0,1)+name.slice(1).toLowerCase();
-  return {...a,name,c,x,z,area,sub,ico:layers[a.kind][1],q:norm([name,area,sub,a.road,a.detail,a.category].join(' '))}
+  return {...a,name,c,x,z,area,sub,ico:a.ico||layers[a.kind][1],q:norm([name,area,sub,a.road,a.detail,a.category].join(' '))}
  })
 }
 export function terminals(c){
@@ -64,11 +65,11 @@ export function readLayer(c,kind,catalogue,live,now,ref,returning=false){
    value=returning?docks:bikes;unit=returning?'huecos':'bicis'
   }
   if(unit)badge=value==null?state||'Sin dato':value===0?(kind==='parking'?'Completo':returning?'Sin huecos':'Sin bicis'):value+' '+(value===1?({libres:'libre',bicis:'bici',huecos:'hueco'})[unit]:unit);
-  const tint=!unit?layers[kind][2]:value==null?'#bac7d6':value===0?'#ff9b8b':value<=3?'#ffda7c':'#62edbe';
+  const tint=!unit?(p.tint||layers[kind][2]):value==null?'#bac7d6':value===0?'#ff9b8b':value<=3?'#ffda7c':'#62edbe';
   return {...p,value,at,queried,bikes,docks,capacity,badge,tint,dist:Math.hypot(p.x-ref.x,p.z-ref.z)}
  }).sort((a,b)=>Number(a.value==null)-Number(b.value==null)||(kind==='incident'?Number(a.src==='ct')-Number(b.src==='ct'):0)||a.dist-b.dist)
 }
 export function filterLayer(rows,query,src,available){
  const words=norm(query).split(' ').filter(Boolean);
- return rows.filter(p=>(!src||p.src===src)&&(!available||p.value>0)&&words.every(w=>p.q.includes(w)))
+ return rows.filter(p=>(!src||p.src===src||p.cat===src)&&(!available||p.value>0)&&words.every(w=>p.q.includes(w)))
 }

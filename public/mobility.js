@@ -4,6 +4,8 @@ import {project} from './network.js';
 import {icon,lineLabel,makeSprites} from './icons.js';
 import {local} from './realtime.js';
 import {mobilityQueue} from './requests.js';
+import {fetchHealth,nearbyHealth,dutyLink,formatPhone} from './health-data.js';
+import {nearbyServices} from './service-data.js';
 export const kinds={
  bike:['MugiBIKE','#82e9a1','Bicicletas eléctricas'],
  taxi:['Paradas de taxi','#ffda65','Puntos de recogida'],
@@ -11,38 +13,81 @@ export const kinds={
  parking:['Aparcamientos','#77bcff','Plazas libres'],
  cycling:['Vías ciclistas','#69eed3','Carriles y vías señalizadas'],
  secure:['VGbiziz','#8addff','Aparcabicis seguros'],
- traffic:['Tráfico por tramo','#ffa176','Mediciones de 15 min']
+ traffic:['Tráfico por tramo','#ffa176','Mediciones de 15 min'],
+ pharmacy:['Farmacias','#58e2b5','Farmacias oficiales'],
+ dea:['DEA · Desfibriladores','#ff7c8a','Desfibriladores (112)'],
+ services:['Servicios urbanos','#7cd2ff','Fuentes, aseos, PMR y recarga']
 };
+const kindIcon={pharmacy:'health',dea:'dea',services:'water'};
 const sources={
  bike:['MugiBIKE · Fifteen','https://mugibike.eus/es/'],
  taxi:['Taxis · Ayuntamiento de Vitoria-Gasteiz','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=u_107ffc00_138d6267ccb__7fd7'],
  camera:['Cámaras · Ayuntamiento de Vitoria-Gasteiz','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=u_664afc75_138db45b642__7ffd'],
  parking:['Aparcamientos · Ayuntamiento','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=38d7c3f5_1212de88e95__7fda'],
  secure:['OpenStreetMap · ODbL','https://www.openstreetmap.org/copyright'],
- traffic:['Mediciones de tráfico · Ayuntamiento','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0026']
+ traffic:['Mediciones de tráfico · Ayuntamiento','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0026'],
+ pharmacy:['Directorio oficial · Open Data Euskadi',dutyLink('vg').url],
+ dea:['Registro Vasco de DEA · Open Data Euskadi','https://opendata.euskadi.eus/catalogo/-/registro-vasco-de-desfibriladores/'],
+ services:['Servicios urbanos · OpenStreetMap (ODbL)','https://www.openstreetmap.org/copyright']
 };
 const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[c]));
 const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const metric=(a,b)=>'<div class="metric"><span>'+a+'</span><b>'+b+'</b></div>';
-const badge=(k)=>'<span class="pic" style="--c:'+kinds[k][1]+'">'+icon(k,18)+'</span>';
+const badge=(k,ico=kindIcon[k]||k)=>'<span class="pic" style="--c:'+kinds[k][1]+'">'+icon(ico,18)+'</span>';
 const time=s=>new Date(s*1000).toLocaleTimeString('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit'});
 const now=()=>Date.now()/1000;
 const metres=(pt,p)=>Math.round(Math.hypot(pt.x-p.x,pt.z-p.z));
 const distance=d=>d>=1000?(d/1000).toFixed(1).replace('.',',')+' km':d+' m';
 const clock=s=>s.slice(11,16);
 const colorTraffic=n=>n==null?'#7488a1':n>=100?'#ff8a86':n>=30?'#ffce67':'#5bebce';
-const baseTag=(k,title)=>'<div class="frow" style="color:color-mix(in srgb,'+kinds[k][1]+' 30%,#103849)">'+icon(k,17)+esc(kinds[k][0])+'</div><h2>'+esc(title)+'</h2>';
+const baseTag=(k,title,ico=kindIcon[k]||k)=>'<div class="frow" style="color:color-mix(in srgb,'+kinds[k][1]+' 30%,#103849)">'+icon(ico,17)+esc(kinds[k][0])+'</div><h2>'+esc(title)+'</h2>';
 const available=n=>Number.isInteger(n)&&n>=0;
 const labelNumber=n=>available(n)?String(n):'—';
 const plural=(n,one,many)=>labelNumber(n)+' '+(n===1?one:many);
 const rowNum=(v,s)=>'<div><b>'+labelNumber(v)+'</b><small>'+s+'</small></div>';
 const $=id=>document.getElementById(id);
 function legible(arr,p){
- return arr.map(a=>[a,metres(a,p)]).sort((a,b)=>a[1]-b[1])
+ return (arr||[]).map(a=>[a,metres(a,p)]).sort((a,b)=>a[1]-b[1])
 }
 export function mobility(data,cam,dirty,onData){
- const points=data.points,items=new Map(points.map(p=>[p.id,p])),on=new Set(),all=Object.groupBy(points,p=>p.kind),sprites=makeSprites();
+ const points=[...data.points],items=new Map(points.map(p=>[p.id,p])),on=new Set(),all=Object.groupBy(points,p=>p.kind),sprites=makeSprites();
+ all.pharmacy=[];all.dea=[];all.services=[];
  let here=null,cache={},hits=[],links=[],lastFetch=0,lastTraffic=0,revision=0;
+ let healthState='idle',servicesState='idle';
+ async function ensureHealth(){
+  if(healthState==='loading'||healthState==='ready')return;
+  healthState='loading';update();
+  try{
+   const hd=await fetchHealth('vg');
+   if(!hd?.rows)throw Error();
+   const rows=nearbyHealth(hd,'vg',{x:0,z:0});
+   for(const r of rows){
+    const p=r.place,id='h-'+p.service;
+    if(items.has(id))continue;
+    const item={id,kind:r.kind,ico:p.ico,name:r.title||p.name,x:p.x,z:p.z,sub:p.sub,phone:p.phone||'',schedule:p.schedule||'',url:p.url,urlLabel:p.urlLabel,duty:p.duty,official:true};
+    points.push(item);items.set(id,item);all[r.kind].push(item)
+   }
+   healthState='ready'
+  }catch{healthState='error'}
+  finally{update()}
+ }
+ async function ensureServices(){
+  if(servicesState==='loading'||servicesState==='ready')return;
+  servicesState='loading';update();
+  try{
+   const r=await fetch('/data/services-vg.json',{signal:AbortSignal.timeout(12000)});
+   if(!r.ok)throw Error();
+   const rows=nearbyServices(await r.json(),'vg',{x:0,z:0});
+   for(const row of rows){
+    const p=row.place,id='sv-'+p.service;
+    if(items.has(id))continue;
+    const item={id,kind:'services',cat:row.kind,ico:p.ico,name:p.name,x:p.x,z:p.z,sub:p.sub||row.label,url:p.url,urlLabel:'Ficha en OpenStreetMap'};
+    points.push(item);items.set(id,item);all.services.push(item)
+   }
+   servicesState='ready'
+  }catch{servicesState='error'}
+  finally{update()}
+ }
  function current(p){
    const rec=cache[p.id];
    if(!rec)return null;
@@ -58,6 +103,7 @@ export function mobility(data,cam,dirty,onData){
    case 'camera':return c?.down?'Sin conexión':'Cámara municipal';
    case 'secure':return p.cap?plural(p.cap,'plaza nominal','plazas nominales'):p.street;
    case 'traffic':return c?plural(c.volume,'vehículo','vehículos')+' · '+clock(c.start)+'–'+clock(c.end):'Sin lectura reciente';
+   case 'pharmacy':case 'dea':case 'services':return p.sub||'';
    default:return ''
   }
  }
@@ -69,7 +115,10 @@ export function mobility(data,cam,dirty,onData){
     const note=$('mobList').querySelector('[data-note="'+k+'"]'),pts=all[k]||[];
     let desc=({
       bike:pts.length+' estaciones',taxi:pts.length+' ubicaciones',camera:pts.length+' puntos de control',
-      parking:pts.length+' parkings con ocupación',cycling:'Carriles y vías señalizadas',secure:pts.length+' aparcabicis seguros',traffic:pts.length+' tramos · cada 15 min'
+      parking:pts.length+' parkings con ocupación',cycling:'Carriles y vías señalizadas',secure:pts.length+' aparcabicis seguros',traffic:pts.length+' tramos · cada 15 min',
+      pharmacy:healthState==='loading'?'Cargando farmacias…':healthState==='ready'?pts.length+' farmacias oficiales':'Open Data Euskadi · Activar',
+      dea:healthState==='loading'?'Cargando DEA…':healthState==='ready'?pts.length+' desfibriladores':'Registro oficial · Activar',
+      services:servicesState==='loading'?'Cargando servicios…':servicesState==='ready'?pts.length+' puntos útiles':'Fuentes, aseos, PMR y recarga'
     })[k];
     const valid=pts.map(current).filter(Boolean);
     if(k==='bike'&&valid.length===pts.length){
@@ -132,15 +181,17 @@ export function mobility(data,cam,dirty,onData){
  function enable(k,v=true){
    if(v)on.add(k);else on.delete(k);
    if(v&&k==='camera')fetchOne('cameras');
+   if(v&&(k==='pharmacy'||k==='dea'))ensureHealth();
+   if(v&&k==='services')ensureServices();
    tick();update()
  }
  function rows(arr,origin=null,limit=120){
    const list=origin?legible(arr,origin):arr.map(p=>[p,null]);
-   return list.slice(0,limit).map(([p,d])=>'<button class="entry" data-place="'+esc(p.id)+'">'+badge(p.kind)+'<span>'+esc(p.name)+'<small>'+esc(stats(p))+'</small></span>'+(d==null?icon('right',15):'<strong>'+distance(d)+'</strong>')+'</button>').join('')
+   return list.slice(0,limit).map(([p,d])=>'<button class="entry" data-place="'+esc(p.id)+'">'+badge(p.kind,p.ico||kindIcon[p.kind]||p.kind)+'<span>'+esc(p.name)+'<small>'+esc(stats(p))+'</small></span>'+(d==null?icon('right',15):'<strong>'+distance(d)+'</strong>')+'</button>').join('')
  }
  function search(q){
   if(!q)return '';
-  const matches=points.filter(p=>clean(p.name+' '+(p.eu||'')+' '+(p.street||'')+' '+kinds[p.kind][0]+' '+kinds[p.kind][2]+' '+({bike:'bici bicicleta alquiler mugibike',parking:'parking coche',taxi:'taxis',secure:'bicis guardar',camera:'camara camaras trafico'}[p.kind]||'')).includes(q));
+  const matches=points.filter(p=>clean(p.name+' '+(p.eu||'')+' '+(p.street||'')+' '+(p.sub||'')+' '+kinds[p.kind][0]+' '+kinds[p.kind][2]+' '+({bike:'bici bicicleta alquiler mugibike',parking:'parking coche',taxi:'taxis',secure:'bicis guardar',camera:'camara camaras trafico',pharmacy:'farmacia farmacias guardia salud',dea:'desfibrilador dea 112 emergencia',services:'aseo baño fuente agua ascensor pmr recarga'}[p.kind]||'')).includes(q));
   return rows(matches,null,50)
  }
  function nearby(p){
@@ -168,19 +219,25 @@ export function mobility(data,cam,dirty,onData){
       head='<div class="frow">'+icon('locate',16)+' Movilidad</div><h2>'+(here?'Cerca de mí':'Cerca del centro del mapa')+'</h2>';
       body=stationRows(base,stops,trips,t,board,sim)+'<h3>Servicios próximos</h3>'+rows(points.filter(p=>p.kind!=='traffic'),base,14)
      }else{
+      if(k==='pharmacy'||k==='dea')ensureHealth();
+      if(k==='services')ensureServices();
       head=baseTag(k,kinds[k][2]);
       if(k==='cycling')body='<p>Se muestran en turquesa las vías ciclistas y los itinerarios señalizados de OpenStreetMap. Acerca el mapa para distinguir los tramos.</p><button class="action" data-mob-list="bike">Estaciones MugiBIKE</button>';
       else{
        if(k==='traffic')body+='<small>Volumen medido en 15 minutos. Turquesa indica menos de 30 vehículos, amarillo de 30 a 99 y coral 100 o más. El gris indica que falta una lectura reciente.</small>';
        if(k==='taxi')body+='<small>Ubicaciones de OpenStreetMap. La disponibilidad de taxis no se publica aquí.</small>';
        if(k==='bike'||k==='parking')body+='<small>Disponibilidad actual publicada por la fuente.</small>';
-       body+='<h3>'+(here?'Desde tu posición':'Desde el centro del mapa')+'</h3><small>Distancias en línea recta</small>'+rows(all[k],base)
+       if(k==='pharmacy')body+='<small>Directorio oficial de farmacias. <a href="'+esc(dutyLink('vg').url)+'" target="_blank" rel="noopener noreferrer">'+esc(dutyLink('vg').label)+' ↗</a></small>';
+       if(k==='dea')body+='<small>En emergencia llama al <a href="tel:112">112</a>. Registro Vasco de DEA (actualización mensual).</small>';
+       if(k==='services')body+='<small>Fuentes de agua, aseos públicos, ascensores, plazas PMR y puntos de recarga (OpenStreetMap).</small>';
+       const loading=(k==='pharmacy'||k==='dea')&&healthState==='loading'||k==='services'&&servicesState==='loading';
+       body+='<h3>'+(here?'Desde tu posición':'Desde el centro del mapa')+'</h3><small>Distancias en línea recta</small>'+(loading?'<p class="fine">Cargando puntos en el mapa…</p>':rows(all[k],base))
       }
      }
      return {head,body}
    }
    const p=items.get(pick.place),c=current(p),k=p.kind;
-   head=baseTag(k,p.name);
+   head=baseTag(k,p.name,p.ico||kindIcon[k]||k);
    if(p.eu&&p.eu!==p.name)head+='<small>'+esc(p.eu)+'</small>';
    if(k==='bike'){
      body+='<div class="availability">'+rowNum(c?.bikes,'Bicis disponibles')+rowNum(c?.docks,'Huecos libres')+'</div>';
@@ -204,13 +261,16 @@ export function mobility(data,cam,dirty,onData){
      body+='<p>'+esc(p.street)+'</p>'+metric('Capacidad indicada',p.cap?plural(p.cap,'plaza','plazas'):'Sin dato')+'<small>Sin información de ocupación.</small>'
    }else if(k==='traffic'){
      body+=c?metric('Medición',clock(c.start)+' – '+clock(c.end))+metric('Volumen',plural(c.volume,'vehículo','vehículos'))+metric('Ocupación del sensor',Number(c.occupancy).toFixed(1)+' %'):'<p>Sin mediciones recientes en este tramo.</p>'
+   }else if(k==='pharmacy'){
+     body+='<p>'+esc(p.sub||'Farmacia oficial en Vitoria-Gasteiz')+'</p>';
+     if(p.phone)body+='<a class="phone" href="tel:'+esc(p.phone)+'">Llamar a la farmacia <b>'+esc(formatPhone(p.phone))+'</b></a>';
+   }else if(k==='dea'){
+     body+='<p>'+esc(p.sub||'Punto con desfibrilador registrado')+'</p><p class="warn">En emergencia llama al <a href="tel:112">112</a>. Registro Vasco de DEA (actualización mensual).</p>';
+   }else if(k==='services'){
+     body+='<p>'+esc(p.sub||'Servicio urbano · OpenStreetMap')+'</p>';
    }
-   if(k!=='traffic'){
-    const dest=(42.85-p.z/111100).toFixed(6)+','+(-2.675+p.x/81740).toFixed(6);
-    body+='<a class="action" href="https://www.google.com/maps/dir/?api=1&amp;destination='+dest+'&amp;travelmode=walking" target="_blank" rel="noopener noreferrer">'+icon('locate',17)+'Cómo llegar a pie</a>';
-   }
-   const [label,url]=sources[k];
-   body+='<a class="source" href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
+   const [label,url]=p.url?[p.urlLabel||sources[k][0],p.url]:sources[k];
+   body+='<a class="source" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
    body+=stationRows(p,stops,trips,t,board,sim)+nearby(p);
    return {head,body}
  }
@@ -261,7 +321,7 @@ export function mobility(data,cam,dirty,onData){
      if(Math.hypot(x-pt.x,y-pt.y)>12){ctx.beginPath();ctx.arc(pt.x,pt.y,3,0,7);ctx.fillStyle=c;ctx.fill()}
      ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x-w/2,y-r,w,h,r*.7);ctx.fill();
      ctx.strokeStyle=currentItem?'#fff':'#0a1a2e';ctx.lineWidth=currentItem?3:2;ctx.stroke();
-     const img=sprites[p.kind],s=small?15:18;
+     const img=sprites[p.ico||kindIcon[p.kind]||p.kind],s=small?15:18;
      if(p.kind==='taxi'||p.kind==='bike')ctx.drawImage(propImage('icon-'+p.kind),x-extra/2-r*1.23,y-r*.87,2.46*r,1.76*r);
      else if(img?.complete&&img.naturalWidth)ctx.drawImage(img,x-extra/2-s/2,y-s/2,s,s);
      if(tag){ctx.font='800 12px Manrope';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#07182a';ctx.fillText(tag,x+r-2,y+.5)}

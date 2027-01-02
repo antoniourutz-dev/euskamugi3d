@@ -189,7 +189,13 @@ function normalizePem(raw){
  return `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----\n`
 }
 const EUSKALMET_ALERT_ZONES=['BIZKAIA_COAST','BIZKAIA_INTERIOR','GIPUZKOA_COAST','GIPUZKOA_INTERIOR','TRANSITION','CORE'];
-async function euskalmetAlerts(){
+async function readEuskalmetJson(r){
+ const bytes=new Uint8Array(await r.arrayBuffer());
+ let rawText;
+ try{rawText=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{rawText=new TextDecoder('iso-8859-1').decode(bytes)}
+ return JSON.parse(rawText)
+}
+async function euskalmetAuth(){
  const env=typeof process!=='undefined'?process.env:null;
  const pem=normalizePem(env?.EUSKALMET_PRIVATE_KEY);
  const email=String(env?.EUSKALMET_EMAIL||'').trim(),loginId=String(env?.EUSKALMET_LOGIN_ID||'').trim();
@@ -202,7 +208,11 @@ async function euskalmetAlerts(){
  if(email)claims.email=email;else claims.loginId=loginId;
  const body=b64(claims);
  const sig=createSign('RSA-SHA256').update(head+'.'+body).sign(pem,'base64url');
- const authHeaders={Authorization:'Bearer '+head+'.'+body+'.'+sig,Accept:'application/json'};
+ return {Authorization:'Bearer '+head+'.'+body+'.'+sig,Accept:'application/json'}
+}
+async function euskalmetAlerts(){
+ const authHeaders=await euskalmetAuth();
+ if(!authHeaders)return null;
  const nowMs=Date.now();
  const today=madridDay(nowMs),tomorrow=madridDay(nowMs+86400000),yesterday=madridDay(nowMs-86400000);
  const fetchZoneDay=async(atDay,forDay)=>{
@@ -214,10 +224,7 @@ async function euskalmetAlerts(){
    if(r.status===401||r.status===403)throw Object.assign(Error('Euskalmet auth '+r.status),{auth:true});
    if(r.status===404)return {ok:false,notFound:true,items:[]};
    if(!r.ok)throw Error('Euskalmet HTTP '+r.status);
-   const bytes=new Uint8Array(await r.arrayBuffer());
-   let rawText;
-   try{rawText=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{rawText=new TextDecoder('iso-8859-1').decode(bytes)}
-   const json=JSON.parse(rawText);
+   const json=await readEuskalmetJson(r);
    const items=Array.isArray(json)?json:json?[json]:[];
    return {ok:true,notFound:false,items:items.map(it=>it&&!it.zoneId?{...it,zoneId:zone}:it)}
   }));
@@ -242,18 +249,193 @@ async function euskalmetAlerts(){
  if(!okCount&&!notFoundCount)throw Error('Euskalmet sin respuesta válida');
  return {stamp:Date.now()/1000,source:'Euskalmet',alerts:dedupeWeatherAlerts(parseEuskalmetAlerts(records))}
 }
-async function weatherAlerts(city=null){
+async function getWeatherAlertsData(city=null){
  const now=Date.now()/1000;
+ let data=wxAlertCache.expire>now?wxAlertCache.data:null;
+ if(!data){
+  try{data=await euskalmetAlerts()}catch{data=null}
+  if(!data)data=await aemetAlerts();
+  wxAlertCache.data=data;wxAlertCache.expire=now+300
+ }
+ return {stamp:data.stamp,source:data.source,alerts:dedupeWeatherAlerts(data.alerts,city,now)}
+}
+async function weatherAlerts(city=null){
  const okHeaders={...headers,'Cache-Control':cdnCache(300,900,180)};
  try{
-  let data=wxAlertCache.expire>now?wxAlertCache.data:null;
-  if(!data){
-   try{data=await euskalmetAlerts()}catch{data=null}
-   if(!data)data=await aemetAlerts();
-   wxAlertCache.data=data;wxAlertCache.expire=now+300
-  }
-  return Response.json({stamp:data.stamp,source:data.source,alerts:dedupeWeatherAlerts(data.alerts,city,now)},{headers:okHeaders})
+  return Response.json(await getWeatherAlertsData(city),{headers:okHeaders})
  }catch{return new Response('Avisos meteorológicos no disponibles',{status:503,headers:noStore})}
+}
+const emZonesCache={map:null,expire:0},wxForecastCache=new Map();
+async function euskalmetZoneFor(c,authHeaders){
+ const now=Date.now()/1000;
+ if(!emZonesCache.map||emZonesCache.expire<=now){
+  const fallback={bi:'great_bilbao',ss:'donostialdea',vg:'central_alava'};
+  try{
+   const r=await fetch('https://api.euskadi.eus/euskalmet/geo/regions/basque_country/zones',{headers:authHeaders,signal:AbortSignal.timeout(6500)});
+   if(r.ok){
+    const raw=await readEuskalmetJson(r);
+    const list=Array.isArray(raw)?raw:raw?.zones||raw?.items||[];
+    const pick=(re,def)=>{
+     const hit=list.find(z=>re.test([z?.regionZoneId,z?.id,z?.nameByLang?.SPANISH,z?.name].filter(Boolean).join(' ')));
+     return hit?.regionZoneId||hit?.id||def
+    };
+    emZonesCache.map={
+     bi:pick(/great_bilbao|gran.?bilbao|bilbao/i,fallback.bi),
+     ss:pick(/donosti|san.?sebasti|coast_gipuzkoa|gipuzkoa.*cost/i,fallback.ss),
+     vg:pick(/central_alava|llanada|alava.?central|vitoria|gasteiz/i,fallback.vg)
+    };
+    emZonesCache.expire=now+86400
+   }else{emZonesCache.map=fallback;emZonesCache.expire=now+1800}
+  }catch{emZonesCache.map=fallback;emZonesCache.expire=now+1800}
+ }
+ return emZonesCache.map[c]||null
+}
+function extractEuskalmetText(obj){
+ if(!obj||typeof obj!=='object')return null;
+ const pickEs=v=>typeof v==='string'?v.trim():String(v?.SPANISH||v?.es||v?.spanish||'').trim();
+ const text=pickEs(obj.forecastTextByLang)||pickEs(obj.forecastText)||pickEs(obj.textByLang)||'';
+ const summary=pickEs(obj.trends?.weather?.nameByLang)||pickEs(obj.weather?.nameByLang)||pickEs(obj.trends?.weather?.descriptionByLang)||'';
+ const wind=pickEs(obj.trends?.wind?.nameByLang)||pickEs(obj.trends?.wind?.descriptionByLang)||'';
+ const tempDesc=pickEs(obj.trends?.temperature?.nameByLang)||pickEs(obj.trends?.temperature?.descriptionByLang)||'';
+ const min=Number(obj.temperatureRange?.min),max=Number(obj.temperatureRange?.max);
+ if(!text&&!summary&&!wind&&!Number.isFinite(min+max))return null;
+ return {text,summary,wind,tempDesc,...(Number.isFinite(min)?{min}:{}),...(Number.isFinite(max)?{max}:{})}
+}
+async function euskalmetDailyForecast(c){
+ const authHeaders=await euskalmetAuth();
+ if(!authHeaders)return {ok:false,zone:null,days:{}};
+ const nowMs=Date.now(),today=madridDay(nowMs),yesterday=madridDay(nowMs-86400000);
+ const zoneId=await euskalmetZoneFor(c,authHeaders);
+ const targets=[0,1,2,3].map(d=>madridDay(nowMs+d*86400000));
+ const fetchOne=async(atDay,forDay)=>{
+  const [y,m,d]=atDay.split('-'),forYmd=forDay.replaceAll('-','');
+  const urls=zoneId?
+   [`https://api.euskadi.eus/euskalmet/weather/regions/basque_country/zones/${zoneId}/forecast/at/${y}/${m}/${d}/for/${forYmd}`,
+    `https://api.euskadi.eus/euskalmet/weather/regions/basque_country/forecast/at/${y}/${m}/${d}/for/${forYmd}`]:
+   [`https://api.euskadi.eus/euskalmet/weather/regions/basque_country/forecast/at/${y}/${m}/${d}/for/${forYmd}`];
+  for(const href of urls){
+   try{
+    const r=await fetch(href,{headers:authHeaders,signal:AbortSignal.timeout(6500)});
+    if(r.status===401||r.status===403)return {authFail:true};
+    if(!r.ok)continue;
+    const parsed=extractEuskalmetText(await readEuskalmetJson(r));
+    if(parsed)return {day:forYmd,data:parsed}
+   }catch{}
+  }
+  return null
+ };
+ let entries=await Promise.all(targets.map(f=>fetchOne(today,f)));
+ if(entries.some(e=>e?.authFail))return {ok:false,zone:zoneId,days:{}};
+ const days={};
+ for(const e of entries)if(e?.day&&e.data)days[e.day]=e.data;
+ if(!Object.keys(days).length){
+  const prev=await Promise.all(targets.slice(0,3).map(f=>fetchOne(yesterday,f)));
+  for(const e of prev)if(e?.day&&e.data)days[e.day]=e.data
+ }
+ return {ok:Object.keys(days).length>0,zone:zoneId,days}
+}
+function summarizeForecastDays(raw,emDays={},nowMs=Date.now()){
+ const h=raw?.hourly||{},d=raw?.daily||{},byDay=new Map();
+ const n=Array.isArray(h.time)?h.time.length:0;
+ const num=(arr,i)=>{const v=arr?.[i];return typeof v==='number'&&Number.isFinite(v)?v:null};
+ for(let i=0;i<n;i++){
+  const stamp=String(h.time[i]||'');
+  if(!/^\d{4}-\d\d-\d\dT\d\d:00$/.test(stamp))continue;
+  const date=stamp.slice(0,10),day=date.replaceAll('-',''),hour=Number(stamp.slice(11,13));
+  const temp=num(h.temperature_2m,i);
+  if(temp==null)continue;
+  if(!byDay.has(day))byDay.set(day,{day,date,hours:[]});
+  byDay.get(day).hours.push({
+   h:hour,temp,prob:num(h.precipitation_probability,i),mm:num(h.precipitation,i),
+   code:num(h.weather_code,i),wind:num(h.wind_speed_10m,i),gust:num(h.wind_gusts_10m,i),cloud:num(h.cloud_cover,i)
+  })
+ }
+ const sunByDay=new Map();
+ (d.time||[]).forEach((date,i)=>{
+  sunByDay.set(String(date).replaceAll('-',''),{
+   rise:String(d.sunrise?.[i]||'').slice(11,16)||null,
+   set:String(d.sunset?.[i]||'').slice(11,16)||null
+  })
+ });
+ const today=madridDay(nowMs).replaceAll('-','');
+ const nowHour=Number(new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',hour:'2-digit',hourCycle:'h23'}).format(nowMs));
+ let current=null;
+ const days=[];
+ for(const [day,slot] of [...byDay.entries()].sort(([a],[b])=>a.localeCompare(b))){
+  if(day<today||days.length>=7)continue;
+  const hrs=slot.hours;
+  if(!hrs.length)continue;
+  const temps=hrs.map(x=>x.temp),probs=hrs.map(x=>x.prob).filter(v=>v!=null),mms=hrs.map(x=>x.mm).filter(v=>v!=null);
+  const winds=hrs.map(x=>x.wind).filter(v=>v!=null),gusts=hrs.map(x=>x.gust).filter(v=>v!=null);
+  const daytime=hrs.filter(x=>x.h>=8&&x.h<=20);
+  const pickCode=arr=>{
+   const valid=arr.map(x=>x.code).filter(v=>v!=null);
+   if(!valid.length)return null;
+   const worst=Math.max(...valid);
+   if(worst>=51)return worst;
+   return valid[Math.floor(valid.length/2)]
+  };
+  const code=pickCode(daytime.length?daytime:hrs);
+  const sun=sunByDay.get(day)||{};
+  const em=emDays[day]||null;
+  const entry={
+   day,date:slot.date,
+   min:+Math.min(...temps).toFixed(1),max:+Math.max(...temps).toFixed(1),
+   code,
+   prob:probs.length?Math.round(Math.max(...probs)):null,
+   mm:mms.length?+mms.reduce((a,b)=>a+b,0).toFixed(1):null,
+   windMax:winds.length?Math.round(Math.max(...winds)):null,
+   gustMax:gusts.length?Math.round(Math.max(...gusts)):null,
+   rise:sun.rise||null,set:sun.set||null,
+   ...(em?.text?{euskalmetText:em.text}:{}),
+   ...(em?.summary?{euskalmetSummary:em.summary}:{}),
+   ...(em?.wind?{euskalmetWind:em.wind}:{}),
+   ...(em?.tempDesc?{euskalmetTemp:em.tempDesc}:{}),
+   hours:hrs
+  };
+  if(day===today){
+   const cur=hrs.find(x=>x.h===nowHour)||hrs.find(x=>x.h>=nowHour)||hrs[0];
+   if(cur)current={...cur,day,rise:entry.rise,set:entry.set}
+  }
+  days.push(entry)
+ }
+ return {current,days}
+}
+async function weatherForecast(c){
+ const now=Date.now()/1000;
+ const okHeaders={...headers,'Cache-Control':cdnCache(600,1800,300)};
+ const cached=wxForecastCache.get(c);
+ if(cached&&cached.expire>now)return Response.json(cached.data,{headers:okHeaders});
+ try{
+  const coords={vg:'42.85&longitude=-2.675',bi:'43.2634&longitude=-2.9364',ss:'43.32151&longitude=-1.9851'}[c];
+  const aemetId={vg:'01059',bi:'48020',ss:'20069'}[c];
+  const [base,ttl]=publicFeeds['/api/weather'];
+  const omUrl=base.replace('42.85&longitude=-2.675',coords);
+  const [wxRes,emRes,alertRes]=await Promise.allSettled([
+   resilient(()=>cityData([omUrl,ttl]),()=>cityForecast(aemetId)).then(r=>{if(!r.ok)throw Error();return r.json()}),
+   euskalmetDailyForecast(c),
+   getWeatherAlertsData(c)
+  ]);
+  if(wxRes.status!=='fulfilled')throw Error('Previsión no disponible');
+  const raw=wxRes.value;
+  const em=emRes.status==='fulfilled'?emRes.value:{ok:false,days:{}};
+  const al=alertRes.status==='fulfilled'?alertRes.value:{source:'AEMET',alerts:[]};
+  const {current,days}=summarizeForecastDays(raw,em.days);
+  if(!days.length)throw Error('Sin días de previsión');
+  const hourlySource=raw.source==='AEMET'?'AEMET':'Open-Meteo';
+  const hasEuskalmet=em.ok||al.source==='Euskalmet';
+  const data={
+   city:c,stamp:now,
+   source:hasEuskalmet?'Euskalmet + '+hourlySource:hourlySource,
+   euskalmet:hasEuskalmet,
+   euskalmetBulletins:em.ok,
+   hourlySource,
+   alertSource:al.source,
+   current,alerts:al.alerts||[],days
+  };
+  wxForecastCache.set(c,{data,expire:now+600});
+  return Response.json(data,{headers:okHeaders})
+ }catch{return new Response('Previsión meteorológica no disponible',{status:503,headers:noStore})}
 }
 async function recentTraffic(c='vg'){
  const civil=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(Date.now());
@@ -294,6 +476,8 @@ async function api(url){
  if(metro)return metroResponse(metro[1],metro[2]);
  const vm=/^\/api\/(alavabus|pesa|bilbobus)\/siri$/.exec(url.pathname);
  if(vm)return vehicleMonitoring(vm[1]);
+ const wxForecast=/^\/api\/weather\/forecast\/(vg|bi|ss)$/.exec(url.pathname);
+ if(wxForecast)return weatherForecast(wxForecast[1]);
  const wxAlerts=/^\/api\/weather\/alerts(?:\/(vg|bi|ss))?$/.exec(url.pathname);
  if(wxAlerts)return weatherAlerts(wxAlerts[1]||null);
  const health=/^\/api\/health\/(vg|bi|ss|ar)$/.exec(url.pathname);
@@ -351,8 +535,15 @@ async function api(url){
  const [,op,type]=match||['','',key.split('/').at(-1)];
  const zip=type==='gtfs',name=zip?'gtfs_'+op+'.zip':'gtfsrt_'+op+'_'+type+'.pb';
  try{
-   const r=await fetch(alternate||BASE+op+'/'+name,{redirect:'follow',signal:AbortSignal.timeout(zip?24000:17000),cf:{cacheTtl:zip?1800:10,cacheEverything:true}});
-   if(!r.ok||Number(r.headers.get('content-length'))>(key==='bizkaibus/gtfs'?28311552:zip?12582912:5242880))throw Error();
+   const sources=key==='metro_bilbao/gtfs'?['https://cms.metrobilbao.eus/get/open_data/horarios/es',alternate]:[alternate||BASE+op+'/'+name];
+   let r=null;
+   for(const href of sources){
+    try{
+     const res=await fetch(href,{redirect:'follow',signal:AbortSignal.timeout(zip?24000:17000),cf:{cacheTtl:zip?1800:10,cacheEverything:true}});
+     if(res.ok&&!(Number(res.headers.get('content-length'))>(key==='bizkaibus/gtfs'?28311552:zip?12582912:5242880))){r=res;break}
+    }catch{}
+   }
+   if(!r)throw Error();
    return new Response(zip?r.body:await r.arrayBuffer(),{headers:{...headers,'Content-Type':zip?'application/zip':'application/octet-stream','Cache-Control':zip?cdnCache(1800,3600,1200):cdnCache(10,15,0)}});
  }catch{return new Response('Moveuskadi no disponible',{status:503,headers:noStore})}
 }

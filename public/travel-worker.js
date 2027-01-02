@@ -102,7 +102,8 @@ function requests(ops,needGps){
  return [...paths]
 }
 async function readLive(path){
- if(navigator.onLine===false||Date.now()-fetched[path]<23000)return;
+ const throttle=path.endsWith('/positions')?11000:23000;
+ if(navigator.onLine===false||Date.now()-fetched[path]<throttle)return;
  if(pending[path])return pending[path];
  return pending[path]=(async()=>{
   try{
@@ -241,11 +242,21 @@ async function load(q,withStreet){
  const results=Promise.allSettled(ops.map(op=>q.entry?townProgram(op,q):program(op,day,planning,wide(op))));
  const work=withStreet?Promise.all(cities.map(loadGraph)):Promise.resolve();
  if(ops.some(regional)&&!atlas)atlas=await json(base+'atlas25.json');
- // Give the schedule and model priority over polling many operators on a slow connection.
+ // Start live position feeds immediately in parallel with schedules so vehicles appear on entry.
  const first=q.kind==='town'&&sceneAtlas?.key?.split('|')[0]!==String(q.id);
- if(first)await results;
- const rt=Promise.allSettled(paths.map(readLive));
- const [schedule]=await Promise.all([results,work,limit(rt,first?0:kindWait(q))]);
+ const posPaths=paths.filter(p=>p.endsWith('/positions'));
+ const otherPaths=paths.filter(p=>!p.endsWith('/positions'));
+ let posDone=!posPaths.length,otherDone=!otherPaths.length,returned=false,earlyPush=false;
+ const notifyReload=()=>{if(lastId===q.id)self.postMessage({kind:'reload',id:q.id})};
+ const posRt=posPaths.length?Promise.allSettled(posPaths.map(p=>readLive(p).then(()=>{
+  if(first&&returned&&!posDone&&!earlyPush&&raw[p]?.size){earlyPush=true;setTimeout(notifyReload,120)}
+ }))).then(()=>{posDone=true}):Promise.resolve();
+ const otherRt=otherPaths.length?Promise.allSettled(otherPaths.map(readLive)).then(()=>{otherDone=true}):Promise.resolve();
+ const rt=Promise.allSettled([posRt,otherRt]);
+ const [schedule]=await Promise.all([results,work,limit(first?posRt:rt,first?(posPaths.length?450:0):kindWait(q))]);
+ returned=true;
+ if(first&&!posDone)posRt.then(notifyReload);
+ if(first&&!otherDone)otherRt.then(notifyReload);
  const now=Date.now()/1000,clock=clockAt(day,local(now)),rows=[],status=[],loc={},alerts=[];
  for(const op of ops)loc[op]=boardOnly?raw[op+'/siri']:raw[(commuter(op)?'cercanias':op)+'/positions'];
  loc.siri=raw['alavabus/siri'];

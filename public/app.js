@@ -96,6 +96,10 @@ async function nearbyServices(anchor,initialKind=''){
  const {services}=await import('./services.js');
  const me=mob.here?{...mob.here,name:'Mi ubicación',ico:'locate'}:null;
  services({city:'vg',anchor:anchor||me||cam.target,initialKind,
+  showLayer:k=>{
+   const target=k==='pharmacy'||k==='dea'?k:'services';
+   mob.enable(target,true);changeTab(true);collapse(false);list(target)
+  },
   view:p=>{
    openPanel({service:p});
    cam.move({x:p.x,z:p.z,dist:640,tilt:34,...offset()})
@@ -140,7 +144,12 @@ function chosenPoint(){
  if(pick?.service)return pick.service;
  if(pick?.spot)return dir.get(pick.spot);
  if(pick?.sid)return dir.get('s-'+pick.sid);
- if(pick?.place)return dir.get('m-'+pick.place);
+ if(pick?.place){
+  const found=dir.get('m-'+pick.place);
+  if(found)return found;
+  const p=mob.items.get(pick.place);
+  if(p&&Number.isFinite(p.x+p.z))return {id:'m-'+p.id,c:'vg',name:p.name,x:p.x,z:p.z,ico:p.ico||p.kind,sub:p.sub||''}
+ }
 }
 function place(id){
  const p=mob.items.get(id);if(!p)return;
@@ -337,7 +346,7 @@ function renderSearch(fromNora=false){
  matches.sort((a,b)=>Number(clean(b.name).startsWith(q))-Number(clean(a.name).startsWith(q))||Number(b.lines.some(k=>primary.includes(k)))-Number(a.lines.some(k=>primary.includes(k)))||a.name.localeCompare(b.name));
  for(let s of matches.slice(0,24))text+='<button class="item" data-sid="'+esc(s.id)+'"><span>'+icon('pin',18)+'</span><span>'+esc(s.name)+'<small>'+esc(s.lines.map(lineLabel).join(' · '))+(s.code?' · Nº '+esc(s.code):'')+'</small></span>'+icon('right',15)+'</button>';
  const places=mob.search(q);
- text=mobTab||/taxi|camara|bici|bike|parking|trafico/.test(q)?places+text:text+places;
+ text=mobTab||/taxi|camara|bici|bike|parking|trafico|farmacia|dea|desfibrilador|aseo|fuente|recarga|ascensor/.test(q)?places+text:text+places;
  const dirHits=dir.search(q,q?7:3,true);
  const locations=dirHits.map(p=>dir.row(p)).join('');
  text=keys.length&&q&&q.length<=3?text+locations:locations+text;
@@ -569,6 +578,7 @@ function bind(){
  locateButton($('viewer'),showMyPosition);
  $('near').onclick=near;
  $('servicesOpen').onclick=()=>nearbyServices();
+ $('weatherOpen').onclick=()=>import('./weather-screen.js').then(m=>m.openWeatherScreen('vg')).catch(()=>{});
  $('trafikoaOpen').onclick=()=>advisor?.open('road');
  $('mobileInfo').onclick=()=>{collapse(false);changeTab(false)};
  $('transportTab').onclick=()=>changeTab(false);$('mobTab').onclick=()=>changeTab(true);

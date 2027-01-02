@@ -115,7 +115,7 @@ export function positions(op,payload,now=Date.now()/1000,modified){
  return map
 }
 async function readPositions(op,url){
- const r=await fetch('/api/'+url,{cache:'no-store',signal:AbortSignal.timeout(8500)});
+ const r=await fetch('/api/'+url,{cache:'no-store',signal:AbortSignal.timeout(5000)});
  if(!r.ok)throw Error('Sin posiciones');
  const content=['rail','siri'].includes(op)?await r.json():decode(new Uint8Array(await r.arrayBuffer()));
  return positions(op,content,Date.now()/1000,Date.parse(r.headers.get('last-modified'))/1000)

@@ -15,7 +15,7 @@ async function index(c){
  indexes.set(c,data);
  return data
 }
-export function services({city,anchor,view,plan,initialKind=''}){
+export function services({city,anchor,view,plan,initialKind='',showLayer=null}){
  if(document.getElementById('cityServices'))return;
  const point=anchor&&town(anchor.x,anchor.z)===city?anchor:townCentre(city);
  const duty=dutyLink(city);
@@ -25,6 +25,7 @@ export function services({city,anchor,view,plan,initialKind=''}){
   '<h2 id="svcTitle">Servicios cercanos</h2></div><button type="button" aria-label="Cerrar servicios" data-close autofocus>×</button></header>'+
   '<p class="svcOrigin">Distancias en línea recta desde <strong>'+esc(point.name||'el centro del mapa')+'</strong></p>'+
   '<div class="svcControls" hidden><div class="svcKinds" role="group" aria-label="Tipo de servicio"></div>'+
+  (showLayer?'<button type="button" class="wxOpenBtn" data-map-layer>'+icon('layers',17)+'<span>Ver como capa en el mapa</span></button>':'')+
   '<input type="search" placeholder="Buscar por calle, DEA, farmacia o servicio" aria-label="Buscar por calle o servicio" autocomplete="off">'+
   '<label><input type="checkbox"> Solo con acceso en silla de ruedas indicado</label></div>'+
   '<p role="status" aria-live="polite">Buscando servicios…</p><div class="svcBanner" hidden></div><div class="svcList" tabindex="0" role="region" aria-label="Resultados cercanos"></div>'+
@@ -47,6 +48,10 @@ export function services({city,anchor,view,plan,initialKind=''}){
   $('footer span').textContent=parts.length?' · '+parts.join(' · '):''
  }
  function updateBanner(){
+  const layerBtn=$('[data-map-layer] span');
+  if(layerBtn){
+   layerBtn.textContent=kind==='pharmacy'?'Ver farmacias como capa en el mapa':kind==='dea'?'Ver desfibriladores (DEA) como capa en el mapa':kind&&categories[kind]?'Ver '+categories[kind][0].toLowerCase()+' como capa en el mapa':'Activar capa de servicios en el mapa'
+  }
   if(kind==='dea'){
    banner.hidden=false;
    banner.innerHTML='<span>'+icon('dea',17)+' En emergencia llama al <a href="tel:112">112</a>. Registro Vasco de DEA (actualización mensual, Dpto. de Salud).</span>'
@@ -138,6 +143,7 @@ export function services({city,anchor,view,plan,initialKind=''}){
   const d=b.dataset;
   if('close' in d){dlg.close();return}
   if('retry' in d){load();return}
+  if('mapLayer' in d&&showLayer){dlg.close();showLayer(kind||'services');return}
   if('clearFilters' in d){
    kind='';search.value='';chair.checked=false;display();search.focus();return
   }

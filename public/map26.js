@@ -41,7 +41,7 @@ export function chart({select,pick,chooseCity,switchCity,show2d}){
  });
  const route=L.layerGroup().addTo(map),markers=L.layerGroup().addTo(map),floats=L.layerGroup().addTo(map),moving=new Map();
  let offset={ox:0,oy:0};
- const motion=gpsMotion({duration:12});let motionFrame=0,motionRows=[],motionFollow;
+ const motion=gpsMotion({duration:15});let motionFrame=0,motionRows=[],motionFollow;
  // A hidden Leaflet pane can retain the dimensions from before a phone rotation.
  // Measure the visible element before computing offsets, even on the first setView.
  function layout2D(){

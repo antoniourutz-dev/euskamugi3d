@@ -16,6 +16,8 @@ import {makeRun,publishedPosition} from '../public/services26.js';
 import {gpsMotion} from '../public/gps-motion.js';
 import {imprecise,mapImprecise} from '../public/map-position.js';
 import {parseEuskalmetAlerts} from '../public/weather-alerts.js';
+import {layers as metroLayers,readLayer,filterLayer} from '../public/layers28.js';
+import {kinds as vgKinds} from '../public/mobility.js';
 
 test('/api/health/(vg|bi|ss|ar) filtra DEA y farmacias por área y respeta Last-Modified',async()=>{
  const original=global.fetch;
@@ -397,3 +399,154 @@ test('Euskalmet usa aud=met01.apikey, endpoints oficiales por zona y parsea aler
   if(prevEnv.iss===undefined)delete process.env.EUSKALMET_ISS;else process.env.EUSKALMET_ISS=prevEnv.iss
  }
 });
+
+test('/api/metro_bilbao/gtfs prioriza el GTFS en vivo de Metro Bilbao y recurre a Moveuskadi si falla',async()=>{
+ const original=global.fetch;
+ try{
+  const seen=[];
+  global.fetch=async url=>{
+   const s=String(url);
+   seen.push(s);
+   if(s==='https://cms.metrobilbao.eus/get/open_data/horarios/es')
+    return new Response(Buffer.from('PK\x03\x04live-metro'),{status:200,headers:{'content-type':'application/zip'}});
+   return new Response('nope',{status:404})
+  };
+  const liveRes=await edge.fetch(new Request('https://euskamugi3d.vercel.app/api/metro_bilbao/gtfs'));
+  assert.equal(liveRes.status,200);
+  assert.equal(liveRes.headers.get('content-type'),'application/zip');
+  assert.equal(await liveRes.text(),'PK\x03\x04live-metro');
+  assert.deepEqual(seen,['https://cms.metrobilbao.eus/get/open_data/horarios/es']);
+
+  seen.length=0;
+  global.fetch=async url=>{
+   const s=String(url);
+   seen.push(s);
+   if(s==='https://cms.metrobilbao.eus/get/open_data/horarios/es')return new Response(null,{status:503});
+   if(s.includes('opendata.euskadi.eus/transport/moveuskadi/metro_bilbao/gtfs_metro_bilbao.zip'))
+    return new Response(Buffer.from('PK\x03\x04fallback-metro'),{status:200,headers:{'content-type':'application/zip'}});
+   return new Response('nope',{status:404})
+  };
+  const fbRes=await edge.fetch(new Request('https://euskamugi3d.vercel.app/api/metro_bilbao/gtfs'));
+  assert.equal(fbRes.status,200);
+  assert.equal(await fbRes.text(),'PK\x03\x04fallback-metro');
+  assert.equal(seen.length,2);
+  assert.match(seen[1],/gtfs_metro_bilbao\.zip$/)
+ }finally{global.fetch=original}
+});
+
+test('/api/weather/forecast/(vg|bi|ss) combina 7 días horarios con boletines oficiales Euskalmet (ISO-8859-1) y fallback sin clave',async()=>{
+ const original=global.fetch;
+ const prevEnv={
+  key:process.env.EUSKALMET_PRIVATE_KEY,
+  email:process.env.EUSKALMET_EMAIL,
+  iss:process.env.EUSKALMET_ISS
+ };
+ const madridDay=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
+ const buildOpenMeteo=()=>{
+  const daily={time:[],sunrise:[],sunset:[]};
+  const hourly={time:[],temperature_2m:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[],cloud_cover:[]};
+  for(let d=0;d<8;d++){
+   const day=madridDay(Date.now()+d*86400000);
+   daily.time.push(day);daily.sunrise.push(day+'T08:30');daily.sunset.push(day+'T17:50');
+   for(let h=0;h<24;h++){
+    const hh=String(h).padStart(2,'0');
+    hourly.time.push(`${day}T${hh}:00`);
+    hourly.temperature_2m.push(7+d+(h>=11&&h<=16?6:0));
+    hourly.precipitation_probability.push(d===1?65:15);
+    hourly.precipitation.push(d===1&&h===14?1.2:0);
+    hourly.weather_code.push(d===1?61:2);
+    hourly.wind_speed_10m.push(14+d);
+    hourly.wind_gusts_10m.push(28+d*2);
+    hourly.cloud_cover.push(45)
+   }
+  }
+  return {daily,hourly}
+ };
+ try{
+  const {generateKeyPairSync}=await import('node:crypto');
+  const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+  process.env.EUSKALMET_PRIVATE_KEY=privateKey.export({type:'pkcs8',format:'pem'});
+  process.env.EUSKALMET_EMAIL='forecast@example.com';
+  process.env.EUSKALMET_ISS='euskamugi3d';
+
+  const todayYmd=madridDay(Date.now()).replaceAll('-','');
+  global.fetch=async url=>{
+   const s=String(url);
+   if(s.includes('api.open-meteo.com/v1/forecast'))return Response.json(buildOpenMeteo());
+   if(s.includes('/euskalmet/geo/regions/basque_country/zones')){
+    return Response.json([{regionZoneId:'great_bilbao',nameByLang:{SPANISH:'Gran Bilbao'}},{regionZoneId:'donostialdea',nameByLang:{SPANISH:'Donostialdea'}}])
+   }
+   if(s.includes('/euskalmet/weather/regions/basque_country/zones/great_bilbao/forecast/at/')){
+    if(s.endsWith('/for/'+todayYmd)){
+     const latin1=Buffer.from(JSON.stringify({
+      forecastTextByLang:{SPANISH:'Cielos nubosos por la mañana con claros en la costa.'},
+      trends:{weather:{nameByLang:{SPANISH:'Intervalos nubosos'}},wind:{nameByLang:{SPANISH:'Viento flojo del oeste'}}}
+     }),'latin1');
+     return new Response(latin1,{status:200,headers:{'content-type':'application/json'}})
+    }
+    return new Response(null,{status:404})
+   }
+   if(s.includes('/euskalmet/alerts/zones/'))return new Response(null,{status:404});
+   return new Response(null,{status:404})
+  };
+
+  const biRes=await edge.fetch(new Request('https://euskamugi3d.vercel.app/api/weather/forecast/bi'));
+  assert.equal(biRes.status,200);
+  assert.match(biRes.headers.get('cache-control')||'',/s-maxage=600/);
+  const bi=await biRes.json();
+  assert.equal(bi.city,'bi');
+  assert.equal(bi.euskalmet,true);
+  assert.equal(bi.euskalmetBulletins,true);
+  assert.equal(bi.days.length,7);
+  assert.equal(bi.days[0].hours.length,24);
+  assert.ok(bi.current&&Number.isFinite(bi.current.temp));
+  assert.match(bi.days[0].euskalmetText,/mañana/);
+  assert.equal(bi.days[0].euskalmetSummary,'Intervalos nubosos');
+
+  delete process.env.EUSKALMET_PRIVATE_KEY;
+  delete process.env.EUSKALMET_EMAIL;
+  const ssRes=await edge.fetch(new Request('https://euskamugi3d.vercel.app/api/weather/forecast/ss'));
+  assert.equal(ssRes.status,200);
+  const ss=await ssRes.json();
+  assert.equal(ss.city,'ss');
+  assert.equal(ss.euskalmetBulletins,false);
+  assert.equal(ss.days.length,7);
+
+  const bad=await edge.fetch(new Request('https://euskamugi3d.vercel.app/api/weather/forecast/zz'));
+  assert.equal(bad.status,404)
+ }finally{
+  global.fetch=original;
+  if(prevEnv.key===undefined)delete process.env.EUSKALMET_PRIVATE_KEY;else process.env.EUSKALMET_PRIVATE_KEY=prevEnv.key;
+  if(prevEnv.email===undefined)delete process.env.EUSKALMET_EMAIL;else process.env.EUSKALMET_EMAIL=prevEnv.email;
+  if(prevEnv.iss===undefined)delete process.env.EUSKALMET_ISS;else process.env.EUSKALMET_ISS=prevEnv.iss
+ }
+});
+
+test('Capas activables de servicios, pantalla del tiempo y carga rápida en Bilbao/Donostia',()=>{
+ for(const k of ['pharmacy','dea','services']){
+  assert.ok(metroLayers[k],'Falta capa en layers28: '+k);
+  assert.ok(vgKinds[k],'Falta capa en mobility.js: '+k)
+ }
+ const sample=[
+  {id:'sv-1',kind:'services',cat:'water',src:'osm',c:'bi',name:'Fuente · Arenal',x:10,z:20,ico:'water',q:'fuente arenal'},
+  {id:'sv-2',kind:'services',cat:'wc',src:'osm',c:'bi',name:'Aseo · Abando',x:40,z:50,ico:'toilet',q:'aseo abando'}
+ ];
+ const rows=readLayer('bi','services',sample,null,Date.now()/1000,{x:0,z:0});
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].ico,'water');
+ assert.equal(filterLayer(rows,'','wc',false).length,1);
+ assert.equal(filterLayer(rows,'','water',false)[0].id,'sv-1');
+
+ const sw=swSource();
+ for(const f of ['/weather-screen.js','/weather-screen.css'])assert.ok(sw.includes(f),'Falta en SW: '+f);
+ const mapa=read('public/mapa.html','utf8');
+ assert.match(mapa,/href="\/weather-screen\.css"/);
+ assert.match(mapa,/id="weatherOpen"/);
+ const viaje=read('public/viaje.html','utf8');
+ assert.match(viaje,/href="\/weather-screen\.css"/);
+ const tw=read('public/travel-worker.js','utf8');
+ assert.match(tw,/11000:23000/);
+ const vj=read('public/viaje.js','utf8');
+ assert.match(vj,/mode==='urban'\?15000:30000/)
+});
+
