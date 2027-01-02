@@ -50,6 +50,12 @@ body.urbanMode{padding:0}
 #urbanList .lineManage{display:flex;align-items:center;justify-content:space-between;margin:1px 14px 5px}
 #urbanList .lineManage button{padding:9px 5px;font-size:.81rem;color:var(--mint)}
 #urbanCount{font-size:.81rem;color:#4a6977;line-height:1.5}
+#urbanList .group30 .gpsTag{color:#007865;font-weight:850}
+#urbanList .liveHint{margin:8px 14px 10px;padding:11px 13px;border-radius:14px;border:1px solid #cce3e6;background:#eff8f9;color:#143e53;display:flex;flex-direction:column;gap:5px}
+#urbanList .liveHint[data-kind=empty]{border-color:#edd199;background:#fff8ea;color:#5a3707}
+#urbanList .liveHint b{font-size:.87rem;font-weight:850}
+#urbanList .liveHint p{margin:0;font-size:.8rem;line-height:1.42;color:inherit;opacity:.92}
+#urbanList .liveHint .wxOpenBtn{margin:4px 0 0;min-height:38px;font-size:.82rem}
 .urbanMode #urbanSelection{
  z-index:4;position:absolute;top:calc(var(--edge) + 77px);right:calc(var(--edge) + 144px);
  width:min(340px,calc(100vw - var(--panel) - var(--edge) * 2 - 168px));max-height:calc(100% - 205px);overflow:auto;

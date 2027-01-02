@@ -668,7 +668,7 @@ function refreshSummary(){
  $('trafikoaCount').textContent=rc||'';$('trafikoaCount').hidden=!rc;
  $('hour').innerHTML=hm(now)+'<small>:'+pad(Math.floor(now%60))+'</small>';
  const n=fleet.length,gps=fleet.filter(v=>v.gps).length,est=fleet.filter(v=>v.forecast).length,show=display.vehicles;
- report(fleet,initial,!show);
+ report(fleet,initial,!show,{off:!filter.size,otherLive:Math.max(0,allFleet.length-fleet.length)});
  setText('mobileCount',show?(est?gps+' GPS · '+est+' est.':n+' localizados'):'Solo líneas');
  setText('numActive',!filter.size?'Sin líneas visibles':!show?'Solo líneas':est?gps+' GPS · '+est+' tranvías estimados':n===1?'1 vehículo localizado':n?n+' vehículos localizados':initial?'Buscando vehículos…':'Sin posiciones recientes');
  setText('sync',!show?'Activa «Con vehículos» para verlos':!navigator.onLine?'Sin conexión':day!==local().day?'Calendario pendiente de actualizar':!n?'Consulta los horarios en las paradas':'Última lectura · '+hms(local(Math.max(...fleet.map(v=>v.stamp))).time));

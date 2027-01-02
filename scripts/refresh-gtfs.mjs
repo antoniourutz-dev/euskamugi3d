@@ -20,6 +20,7 @@ const only=onlyArg?new Set(onlyArg.split(',').filter(Boolean)):null;
 const day=dayArg&&/^\d{8}$/.test(dayArg)?dayArg:local().day;
 
 function gtfsUrl(op){
+  if(op==='metro_bilbao')return 'https://cms.metrobilbao.eus/get/open_data/horarios/es';
   const folder=({
     pesa:'lurraldebus/pesa',
     ekialdebus:'lurraldebus/ekialdebus',

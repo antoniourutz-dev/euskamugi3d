@@ -10,7 +10,8 @@ import {serviceResults} from '../public/service-data.js';
 import {healthCategories,dutyLink,prettyHealthName,formatPhone,nearbyHealth,nearestHealthSummary} from '../public/health-data.js';
 import {nearestAirStation,formatAirSummary,formatPollenSummary,pollenCities} from '../public/env-data.js';
 import {shouldQueryNora,parseNoraItems} from '../public/nora.js';
-import {fixTtl,isPublished} from '../public/live-status.js';
+import {fixTtl,isPublished,hasLiveGps,liveStatus} from '../public/live-status.js';
+import {mainKeys} from '../public/transit-groups.js';
 import {positions} from '../public/tracking.js';
 import {makeRun,publishedPosition} from '../public/services26.js';
 import {gpsMotion} from '../public/gps-motion.js';
@@ -578,5 +579,64 @@ test('Service Worker activa skipWaiting, purga journey-v2 y actualiza módulos J
  ctx.fetch=async()=>{throw Error('offline')};
  assert.ok((await readSw('/mobility28.js')).ok,'Sin red cae al caché actualizado')
 });
+
+test('Iconos PWA y favicon unificados con el símbolo bizi.svg en el manifest, SW y todas las páginas HTML',()=>{
+ const ico=read('public/favicon.ico');
+ assert.equal(ico.readUInt16LE(0),0);
+ assert.equal(ico.readUInt16LE(2),1);
+ assert.ok(ico.readUInt16LE(4)>=2,'favicon.ico debe incluir múltiples tamaños');
+ for(const sz of [180,192,512]){
+  const buf=read(`public/icon-${sz}.png`);
+  assert.equal(buf.readUInt32BE(16),sz);
+  assert.equal(buf.readUInt32BE(20),sz)
+ }
+ const manifest=JSON.parse(read('public/manifest.webmanifest','utf8'));
+ assert.ok(manifest.icons.some(i=>i.src==='/bizi.svg'&&i.type==='image/svg+xml'));
+ assert.ok(manifest.icons.some(i=>i.src==='/icon-512.png'&&i.purpose==='maskable'));
+ const sw=swSource();
+ assert.ok(sw.includes('"/favicon.ico"')&&sw.includes('"/bizi.svg"'));
+ for(const page of ['index','mapa','viaje','conexiones','horarios']){
+  const html=read(`public/${page}.html`,'utf8');
+  assert.match(html,/href="\/bizi\.svg"/,page);
+  assert.match(html,/href="\/favicon\.ico"/,page);
+  assert.match(html,/href="\/icon-180\.png"/,page)
+ }
+});
+
+test('Estado GPS honesto (Solo horarios, otras líneas vivas) y cobertura inicial Bizkaibus/Dbus',()=>{
+ assert.equal(hasLiveGps('metro_bilbao'),true);
+ assert.equal(hasLiveGps('bizkaibus'),true);
+ assert.equal(hasLiveGps('dbus'),true);
+ assert.equal(hasLiveGps('euskotren'),false);
+ assert.equal(hasLiveGps('funicular_artxanda'),false);
+ assert.ok(mainKeys('bi').includes('A3247')&&mainKeys('bi').includes('A3115')&&mainKeys('bi').includes('L1'));
+ assert.ok(mainKeys('ss').includes('33')&&mainKeys('ss').includes('13'));
+
+ const makeEl=()=>({dataset:{},textContent:'',title:'',attrs:{},classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v}});
+ const els={live:makeEl(),liveLabel:makeEl(),liveReading:makeEl()};
+ const prevDoc=globalThis.document;
+ try{
+  globalThis.document={getElementById:id=>els[id]};
+  const update=liveStatus(()=>{});
+  update([],false,false,{scheduleOnly:true});
+  assert.equal(els.live.dataset.state,'schedule');
+  assert.equal(els.liveLabel.textContent,'Solo horarios');
+  assert.equal(els.liveReading.textContent,'Sin GPS del operador');
+
+  update([],false,false,{off:true});
+  assert.equal(els.live.dataset.state,'hidden');
+  assert.equal(els.liveLabel.textContent,'Líneas apagadas');
+
+  update([],false,false,{scheduleOnly:false,otherLive:17});
+  assert.equal(els.live.dataset.state,'none');
+  assert.equal(els.liveReading.textContent,'17 en otras líneas')
+ }finally{
+  if(prevDoc===undefined)delete globalThis.document;else globalThis.document=prevDoc
+ }
+ const vj=read('public/viaje.js','utf8');
+ assert.match(vj,/data-live-gps/);
+ assert.match(vj,/liveHintHTML/)
+});
+
 
 

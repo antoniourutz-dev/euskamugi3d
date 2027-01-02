@@ -1,4 +1,4 @@
-import {isPublished} from './live-status.js';
+import {isPublished,hasLiveGps} from './live-status.js';
 import {fleetPortrait} from './bizi-fleet.js';
 import {lineView} from './line-view.js';
 import {lineGroups,setGroup,groupButtons,mainKeys} from './transit-groups.js';
@@ -623,7 +623,27 @@ function favStrip27(){
   return '<button type="button" class="favChip'+(hasAlert?' hasAlert':'')+'" data-fav-open="'+esc(f.id)+'" title="'+esc(f.name+(hasAlert?' · Aviso activo':''))+'"><span>'+esc(f.name)+'</span>'+(next?'<small>'+fmt(next[1])+'</small>':'')+'</button>'
  }).join('')+'</div></div>'
 }
-function lineCards(lines,q,filter){
+const liveOpsNow=new Set(['metro_bilbao','renfe_bi','renfe_ss','bizkaibus','dbus']);
+let lastLiveMeta=null;
+function gpsHintMeta(enabled){
+ const off=!enabled.length&&!Object.keys(net.lines).some(picker.allows)&&!solo;
+ const activeLines=enabled.map(k=>net.lines[k]).filter(Boolean);
+ const ops=[...new Set(activeLines.map(l=>l.operator))];
+ const scheduleOnly=activeLines.length>0&&ops.every(op=>!hasLiveGps(op));
+ const opLabel=ops.map(op=>op==='euskotren'&&active==='ss'?'Euskotren · Topo':opName[op]||op).slice(0,2).join(' y ');
+ const set=new Set(enabled);
+ const otherLive=vehicles.filter(v=>isPublished(v)&&(!v.remote||!d3)&&!set.has(v.k)).length;
+ return {off,scheduleOnly,opLabel,otherLive}
+}
+function liveHintHTML(meta,n){
+ if(n>0||meta.off||livePending||busy||!networkReady)return '';
+ const cityLive=active==='bi'?'Metro, Cercanías y Bizkaibus':'Dbus y Cercanías';
+ if(meta.scheduleOnly){
+  return `<div class="liveHint" data-kind="schedule"><b>Solo horarios en esta selección</b><p>${esc(meta.opLabel||'Este servicio')} no publica ubicación GPS en directo. Puedes consultar las salidas en <strong>Paradas</strong>.</p><button type="button" class="wxOpenBtn" data-live-gps>${icon('radar',16)} Ver líneas con GPS (${cityLive})</button></div>`
+ }
+ return `<div class="liveHint" data-kind="empty"><b>${esc(meta.opLabel||'Esta selección')} sin posiciones GPS ahora</b><p>El operador no envía coordenadas en este momento. Puedes ver horarios en <strong>Paradas</strong> o activar las redes con GPS en vivo.</p><button type="button" class="wxOpenBtn" data-live-gps>${icon('radar',16)} Ver líneas con GPS (${cityLive})</button></div>`
+}
+function lineCards(lines,q,filter,liveByKey=new Map(),hintHtml=''){
  const list=lines,groups=lineGroups(Object.values(net.lines));
  const row=l=>{
   const hasAlert=alertsForLine(l.k).length>0;
@@ -633,15 +653,17 @@ function lineCards(lines,q,filter){
  const sections=lineGroups(list).map(({id,label,ico,items})=>{
   const family=groups.find(g=>g.id===id).items;
   const count=family.filter(l=>picker.allows(l.k)).length;
+  const liveInGroup=family.reduce((sum,l)=>sum+(liveByKey.get(l.k)||0),0);
+  const tag=liveInGroup?' · <b class="gpsTag">'+liveInGroup+' GPS</b>':family.every(l=>!hasLiveGps(l.operator))?' · Solo horarios':!count&&family.some(l=>liveOpsNow.has(l.operator))?' · Con GPS':'';
   const open=!!q||!!operator||expandedGroups.has(id);
   const title=esc(label);
   return '<section class="service30"><div class="group30">'+
-   '<button data-expand="'+id+'" aria-controls="group-'+id+'" aria-expanded="'+open+'">'+icon(ico,18)+'<span>'+title+'</span><small>'+count+'/'+family.length+'</small>'+icon('down',15)+'</button>'+
+   '<button data-expand="'+id+'" aria-controls="group-'+id+'" aria-expanded="'+open+'">'+icon(ico,18)+'<span>'+title+'</span><small>'+count+'/'+family.length+tag+'</small>'+icon('down',15)+'</button>'+
    groupButtons(id,title,count)+'</div>'+
    '<div id="group-'+id+'" '+(open?'':'hidden')+'>'+(open?items.map(row).join(''):'')+'</div></section>'
  }).join('');
  const more=(!q&&!operator?'<details class="moreLines"><summary>Por operador</summary>'+filter+operators(list,q)+'</details>':'');
- return (!q&&!operator&&!solo?favStrip27():'')+buttons+(operator||q?filter:'')+sections+more
+ return (!q&&!operator&&!solo?favStrip27():'')+buttons+hintHtml+(operator||q?filter:'')+sections+more
 }
 function operators(lines,q){
  const groups=new Map();
@@ -746,22 +768,26 @@ function drawFleet(reset){
  const visible=vehicles.filter(p=>isPublished(p)&&(!p.remote||solo&&!d3||following===p.uid&&!d3)&&(p.uid===following||set.has(p.k)&&(!pattern||p.variant===variant)));
  shownVehicles=visible;
  if(following&&!vehicles.some(v=>v.uid===following&&isPublished(v)))following=null;
- timeView.update(visible.filter(nearZone),!networkReady||livePending||(busy&&!vehicles.length),!display.vehicles);
+ lastLiveMeta=gpsHintMeta(enabled);
+ timeView.update(visible.filter(nearZone),!networkReady||livePending||(busy&&!vehicles.length),!display.vehicles,lastLiveMeta);
  const choice={service:selected?.service?selected:null,stopKeys:pattern?pattern.points.map(p=>p[0]):null,explicit:picker.custom()||!!operator,sid:selected?.key,uid:selected?.uid,k:selected?.k||solo||(enabled.length===1?enabled[0]:null),pi:pattern?.pi};
  map.paint({weather:urbanLayers.weather,mobility:urbanLayers.frame(),vehicles:display.vehicles?visible:[],stops:filtered,line:routeLine,follow:following,net,enabled,choice,solo,variant:pattern?.pi},reset);
  if(reset){
   const shown=visible.filter(nearZone),n=shown.length;
-  const off=!enabled.length&&!Object.keys(net.lines).some(picker.allows)&&!solo;
+  const off=lastLiveMeta.off;
   linked.disabled=false;linked.dataset.off=String(off);
   linked.querySelector('b').textContent='Elegir líneas';
-  $('linkedCount30').textContent=off?'Líneas apagadas':enabled.length+(enabled.length===1?' línea · ':' líneas · ')+n+' localizados';
-  $('urbanCount').textContent=off?'Líneas apagadas. Usa «Mostrar» en un grupo o elige «Principales».':n?n+(n===1?' posición publicada':' posiciones publicadas'):livePending?'Consultando posiciones en directo…':'Sin posiciones recientes. Consulta las paradas.';
+  $('linkedCount30').textContent=off?'Líneas apagadas':enabled.length+(enabled.length===1?' línea · ':' líneas · ')+(lastLiveMeta.scheduleOnly?'solo horarios':n+' localizados');
+  $('urbanCount').textContent=off?'Líneas apagadas. Usa «Mostrar» en un grupo o elige «Principales».':n?n+(n===1?' posición publicada':' posiciones publicadas'):livePending?'Consultando posiciones en directo…':lastLiveMeta.scheduleOnly?'Solo horarios oficiales (sin GPS del operador). Consulta las paradas.':'Sin posiciones GPS en estas líneas. Consulta las paradas o activa otras redes.';
   if(busy&&enabled.some(k=>!net.lines[k].paths.length))$('urbanCount').textContent='Cargando líneas seleccionadas…';
   selectionList=[];lineHeader();
+  const liveByKey=new Map();
+  for(const p of shown)liveByKey.set(p.k,(liveByKey.get(p.k)||0)+1);
+  const hintHtml=liveHintHTML(lastLiveMeta,n);
   let s='';
   if(tab==='lines'){
    const filter=Object.keys(net.lines).length>4?`<div class="scope27"><button data-op="" aria-pressed="${!operator}">Toda la red</button>${[...new Set(Object.values(net.lines).map(l=>l.operator))].filter(o=>['renfe_bi','renfe_ss','euskotren','metro_bilbao','bilbobus','dbus','bizkaibus','ekialdebus','pesa'].includes(o)).map(op=>`<button data-op="${op}" aria-pressed="${op===operator}">${esc(op==='euskotren'&&active==='ss'?'Topo':op==='ekialdebus'?'Ekialdebus':op==='pesa'?'PESA':opName[op])}</button>`).join('')}</div>`:'';
-   s=lineCards(lines,q,filter);
+   s=lineCards(lines,q,filter,liveByKey,hintHtml);
    if(q&&ss.length)s+=rows27(ss.slice(0,8),'Paradas');
    if(!lines.length&&!ss.length&&q)s+='<p class="fine">No hay coincidencias. Prueba otra línea, parada o destino.</p>'
   }else if(tab==='fleet'){
@@ -771,7 +797,7 @@ function drawFleet(reset){
     const fleet=group.items.flatMap(l=>byKey.get(l.k)||[]);
     return fleet.length?rows27(fleet,group.label):''
    }).join('')+'</div>';
-   if(!shown.length)s+='<p class="fine">Sin posiciones recientes con estos filtros. Puedes consultar los horarios en Paradas.</p>'
+   if(!shown.length)s+=hintHtml||'<p class="fine">Sin posiciones recientes con estos filtros. Puedes consultar los horarios en Paradas.</p>'
   }else if(line){
    const parts=pattern?[pattern]:line.variants.map(id=>net.patterns[id]);
    const byKey=new Map(stops.map(s=>[s.key,s])),seen=new Set(),places=[];
@@ -976,6 +1002,12 @@ $('urbanList').onclick=e=>{
   if(id)Array.from($('urbanList').querySelectorAll('[data-switch]')).find(b=>b.dataset.switch===id)?.focus({preventScroll:true});
   return
  }
+ if(el.hasAttribute('data-live-gps')){
+  solo=variant=null;operator='';zone=null;$('zone27').value='';$('line').value='';
+  const liveKeys=(mainKeys(active)||[]).filter(k=>liveOpsNow.has(net.lines[k]?.operator));
+  picker.set(liveKeys.length?liveKeys:mainKeys(active));
+  clearHiddenSelection();drawFleet(true);return
+ }
  if(el.hasAttribute('data-op')){operator=el.dataset.op;clearSelection();drawFleet(true);return}
  if(el.hasAttribute('data-more')){page+=50;drawFleet(true);return}
  if(el.hasAttribute('data-urban'))selectObject(selectionList[+el.dataset.urban])
@@ -1021,7 +1053,7 @@ function openCity(c,startLayer=urbanLayers.kind){
  cancelPick();endSearch();loading(false);
  document.body.dataset.transitCity=c;
  clearTimeout(earlyTimer);earlyTimer=0;
- request++;networkReady=false;livePending=true;active=c;vehicles=[];shownVehicles=[];urbanAlerts=[];urbanStatus=[];picker.reset(c);
+ request++;networkReady=false;livePending=true;lastLiveMeta=null;active=c;vehicles=[];shownVehicles=[];urbanAlerts=[];urbanStatus=[];picker.reset(c);
  linked.disabled=true;linked.dataset.off='false';$('linkedCount30').textContent='Consultando líneas…';linked.querySelector('b').textContent='Elegir líneas';
  net=drawn=solo=variant=null;operator='';expandedGroups.clear();tabView('lines');
  zone=zoneList().find(p=>norm(p.name)===norm(params.get('zona')||''))||null;
@@ -1120,7 +1152,7 @@ function expireReadings(){
  if(mode==='urban'){
   const recent=vehicles.filter(v=>isPublished(v));
   if(recent.length!==vehicles.length){vehicles=recent;drawFleet(true)}
-  else timeView.update(shownVehicles.filter(nearZone),!networkReady||livePending,!display.vehicles)
+  else timeView.update(shownVehicles.filter(nearZone),!networkReady||livePending,!display.vehicles,lastLiveMeta)
  }else if(mode==='results'&&result?.tracking){
   let expired=false;
   for(const leg of result.tracking||[])for(const e of leg?.events||[]){

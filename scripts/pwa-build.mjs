@@ -7,7 +7,7 @@ const omitted=new Set(['data/model-ar.json','data/cab22.json','cab.js','cab.css'
 export const inApp=f=>!omitted.has(f.replaceAll('\\','/'));
 export function swSource(){
  const files=fs.readdirSync('public',{recursive:true}).map(f=>f.replaceAll('\\','/'))
-  .filter(f=>!f.includes('\\')&&/^(?:[\w-]+|(?:lib|data)\/[\w.-]+)\.(?:css|js|html|bin|json|woff2?|webmanifest|png|svg)$/.test(f)
+  .filter(f=>!f.includes('\\')&&/^(?:[\w-]+|(?:lib|data)\/[\w.-]+)\.(?:css|js|html|bin|json|woff2?|webmanifest|png|svg|ico)$/.test(f)
     &&inApp(f)&&f!=='sw.js').sort();
  const template=fs.readFileSync('public/sw.js','utf8');
  const digest=createHash('sha256').update(template);

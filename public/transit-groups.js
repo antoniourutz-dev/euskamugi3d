@@ -43,10 +43,10 @@ export function interleave(buckets){
  return result
 }
 
-// Primary rail corridors plus the busiest urban buses (Bilbobus and Dbus).
+// Primary rail corridors plus the busiest live urban and metropolitan bus trunks.
 const principal={
- bi:['L1','L2','L1/L2','L3','TR','C1','C2','C3','77','56','30'],
- ss:['T0','T1','C1','13','28','5']
+ bi:['L1','L2','L1/L2','L3','TR','C1','C2','C3','77','56','30','A3247','A3115','A3136','A3336','A3411'],
+ ss:['T0','T1','C1','13','28','5','33']
 };
 export const mainKeys=city=>principal[city];
 

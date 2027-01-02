@@ -200,6 +200,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 #legend .tramForecast{background:#f7b347;border:2px solid #a95d16}
 #modes .liveStatus[data-state="forecast"]{background:#fff1c8;color:#82500d;border-color:#f0d48d}
 .liveStatus[data-state="forecast"] i{background:#bd701b;box-shadow:0 0 0 4px #f4c57855}
+#modes .liveStatus[data-state="schedule"]{background:#eaf4f7;color:#1b5369;border-color:#c9e1e8}
+.liveStatus[data-state="schedule"] i{background:#1b7d94;box-shadow:0 0 0 4px #1b7d9426}
 
 :is(#detail,#urbanSelection) .placeNote{margin:2px 0 14px;padding:11px 14px;border-radius:14px;background:#fff6e0;border:1px solid #f3e2b6;color:#4d4630;font-size:.9rem;line-height:1.5}
 .stopHealth{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 10px}

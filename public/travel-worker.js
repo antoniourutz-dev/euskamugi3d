@@ -205,6 +205,10 @@ async function townProgram(op,q){
  }
  const src=bundled.get(op),cached=await src.cached;
  if(supports(cached,op,q.day)&&cached.day>=(part?.day||''))return cached;
+ if(op==='metro_bilbao'&&q.day===local().day&&(part?.day||'')<q.day&&navigator.onLine!==false&&Date.now()>=(renewing.get(op)||0)){
+  renewing.set(op,Date.now()+120000);
+  program(op,q.day,false,false,true).then(()=>{if(lastId===q.id)self.postMessage({kind:'reload',id:q.id})}).catch(()=>{})
+ }
  if(complete)return part;
  if(!src.full)src.full=json(url).catch(e=>{delete src.full;throw e});
  return src.full
@@ -250,7 +254,7 @@ async function load(q,withStreet){
  let posDone=!posPaths.length,otherDone=!otherPaths.length,returned=false,earlyPush=false;
  const notifyReload=()=>{if(lastId===q.id)self.postMessage({kind:'reload',id:q.id})};
  const posRt=posPaths.length?Promise.allSettled(posPaths.map(p=>readLive(p).then(()=>{
-  if(first&&returned&&!posDone&&!earlyPush&&raw[p]?.size){earlyPush=true;setTimeout(notifyReload,120)}
+  if(first&&returned&&!posDone&&!earlyPush&&raw[p]?.size){earlyPush=true;notifyReload()}
  }))).then(()=>{posDone=true}):Promise.resolve();
  const otherRt=otherPaths.length?Promise.allSettled(otherPaths.map(readLive)).then(()=>{otherDone=true}):Promise.resolve();
  const rt=Promise.allSettled([posRt,otherRt]);
