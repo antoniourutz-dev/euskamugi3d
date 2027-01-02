@@ -231,3 +231,34 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .noraHead{margin:10px 0 4px;font-size:.78rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#0a6458}
 .noraStatus{margin:8px 0;padding:8px 10px;border-radius:10px;background:#eef8f6;color:#0d5950;font-size:.82rem;font-weight:650}
 
+/* Civic centers & municipal sports facilities illustrated card */
+.civicHero{position:relative;margin:2px 0 12px;border-radius:16px;overflow:hidden;border:1px solid #cae2e4;background:#e4f5f4;box-shadow:0 6px 16px #113a4d17}
+.civicHero svg{display:block;width:100%;height:auto;aspect-ratio:360/148}
+.civicHeroBadges{position:absolute;inset:9px 9px auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;pointer-events:none}
+#detail .civicStatus{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--sb,#0a7a63);color:#fffefa;font-size:.74rem;font-weight:850;letter-spacing:.01em;box-shadow:0 2px 8px #07243238}
+#detail .civicStatus i{width:7px;height:7px;border-radius:50%;background:var(--sd,#6bf5c9);box-shadow:0 0 0 3px #ffffff30;flex:none}
+#detail .civicDistrict{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:var(--db,#0b5d52);color:var(--df,#ecfff9);font-size:.71rem;font-weight:800;backdrop-filter:blur(4px);box-shadow:0 2px 8px #07243230}
+.civicMeta{display:flex;flex-direction:column;gap:9px;margin:0 0 12px}
+#detail .civicNow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:13px;background:#e8f8f3;border:1px solid #bae5d7;color:#08574a}
+#detail .civicNow[data-state="soon"]{background:#fff5e2;border-color:#efd08d;color:#734207}
+#detail .civicNow[data-state="closed"]{background:#f0f4f7;border-color:#d4e0e7;color:#3d5566}
+#detail .civicNow b{font-size:.84rem;font-weight:850;color:inherit;white-space:nowrap}
+#detail .civicNow span{font-size:.79rem;font-weight:650;color:inherit;text-align:right}
+#detail .civicAddr{display:flex;align-items:flex-start;gap:7px;margin:0;padding:0 2px;color:#174256;font-size:.84rem;font-weight:650;line-height:1.35}
+#detail .civicAddr svg{flex:none;margin-top:2px;color:#0b7767}
+.civicNotice{margin:0!important}
+.civicHours{display:flex;flex-direction:column;gap:1px;border-radius:14px;overflow:hidden;border:1px solid #d2e4e7;background:#d2e4e7}
+.civicHourRow{display:flex;flex-direction:column;gap:2px;padding:8px 11px;background:#fbfefd}
+#detail .civicHourRow span{font-size:.71rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#0b6b5d}
+#detail .civicHourRow b{font-size:.82rem;font-weight:700;color:#13384a;line-height:1.35}
+#detail .civicClosures{display:block;font-size:.74rem;color:#4f6b7a;line-height:1.35;margin-top:-2px}
+.civicChips{display:flex;flex-wrap:wrap;gap:5px}
+.civicChip{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;background:#eef7f7;border:1px solid #cde3e3;color:#14495a;font-size:.74rem;font-weight:750}
+.civicContact{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.civicContact .svcCall{flex:1 1 155px;justify-content:center}
+#detail .civicWeb{flex:1 1 135px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 11px;border-radius:11px;border:1px solid #c5dfe2;background:#f7fbfc;color:#0e5368;font-size:.82rem;font-weight:800;text-decoration:none}
+#detail .civicWeb:hover{background:#e6f4f7}
+.civicOfficialLinks{display:flex;flex-wrap:wrap;gap:10px;padding:0 2px}
+#detail .civicOfficialLinks a{font-size:.77rem;font-weight:750;color:#0a685b;text-decoration:underline}
+
+

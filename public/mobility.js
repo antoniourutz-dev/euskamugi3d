@@ -6,6 +6,7 @@ import {local} from './realtime.js';
 import {mobilityQueue} from './requests.js';
 import {fetchHealth,nearbyHealth,dutyLink,formatPhone} from './health-data.js';
 import {nearbyServices} from './service-data.js';
+import {CIVIC_CENTERS,civicOpenStatus,civicCardHTML} from './civic-data.js';
 export const kinds={
  bike:['MugiBIKE','#82e9a1','Bicicletas eléctricas'],
  taxi:['Paradas de taxi','#ffda65','Puntos de recogida'],
@@ -14,11 +15,12 @@ export const kinds={
  cycling:['Vías ciclistas','#69eed3','Carriles y vías señalizadas'],
  secure:['VGbiziz','#8addff','Aparcabicis seguros'],
  traffic:['Tráfico por tramo','#ffa176','Mediciones de 15 min'],
+ civic:['Centros cívicos','#43d9be','Horarios, bibliotecas y piscinas'],
  pharmacy:['Farmacias','#58e2b5','Farmacias oficiales'],
  dea:['DEA · Desfibriladores','#ff7c8a','Desfibriladores (112)'],
  services:['Servicios urbanos','#7cd2ff','Fuentes, aseos, PMR y recarga']
 };
-const kindIcon={pharmacy:'health',dea:'dea',services:'water'};
+const kindIcon={pharmacy:'health',dea:'dea',services:'water',civic:'civic'};
 const sources={
  bike:['MugiBIKE · Fifteen','https://mugibike.eus/es/'],
  taxi:['Taxis · Ayuntamiento de Vitoria-Gasteiz','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=u_107ffc00_138d6267ccb__7fd7'],
@@ -26,6 +28,7 @@ const sources={
  parking:['Aparcamientos · Ayuntamiento','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=38d7c3f5_1212de88e95__7fda'],
  secure:['OpenStreetMap · ODbL','https://www.openstreetmap.org/copyright'],
  traffic:['Mediciones de tráfico · Ayuntamiento','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=app_j34_0026'],
+ civic:['Red de Centros Cívicos · Ayuntamiento de Vitoria-Gasteiz','https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=6179fc0c_1247a7bd387__7fdd'],
  pharmacy:['Directorio oficial · Open Data Euskadi',dutyLink('vg').url],
  dea:['Registro Vasco de DEA · Open Data Euskadi','https://opendata.euskadi.eus/catalogo/-/registro-vasco-de-desfibriladores/'],
  services:['Servicios urbanos · OpenStreetMap (ODbL)','https://www.openstreetmap.org/copyright']
@@ -50,8 +53,9 @@ function legible(arr,p){
  return (arr||[]).map(a=>[a,metres(a,p)]).sort((a,b)=>a[1]-b[1])
 }
 export function mobility(data,cam,dirty,onData){
- const points=[...data.points],items=new Map(points.map(p=>[p.id,p])),on=new Set(),all=Object.groupBy(points,p=>p.kind),sprites=makeSprites();
- all.pharmacy=[];all.dea=[];all.services=[];
+ const civicPoints=CIVIC_CENTERS.map(c=>({id:c.id,kind:'civic',ico:'civic',name:c.name,eu:c.eu,x:c.x,z:c.z,street:c.address,sub:c.district+' · '+c.kindLabel,url:c.url,urlLabel:'Ficha oficial · Ayuntamiento',civic:c}));
+ const points=[...data.points,...civicPoints],items=new Map(points.map(p=>[p.id,p])),on=new Set(),all=Object.groupBy(points,p=>p.kind),sprites=makeSprites();
+ all.pharmacy=[];all.dea=[];all.services=[];all.civic=all.civic||civicPoints;
  let here=null,cache={},hits=[],links=[],lastFetch=0,lastTraffic=0,revision=0;
  let healthState='idle',servicesState='idle';
  async function ensureHealth(){
@@ -103,6 +107,7 @@ export function mobility(data,cam,dirty,onData){
    case 'camera':return c?.down?'Sin conexión':'Cámara municipal';
    case 'secure':return p.cap?plural(p.cap,'plaza nominal','plazas nominales'):p.street;
    case 'traffic':return c?plural(c.volume,'vehículo','vehículos')+' · '+clock(c.start)+'–'+clock(c.end):'Sin lectura reciente';
+   case 'civic':return civicOpenStatus(p.civic).label+' · '+p.civic.district;
    case 'pharmacy':case 'dea':case 'services':return p.sub||'';
    default:return ''
   }
@@ -116,6 +121,7 @@ export function mobility(data,cam,dirty,onData){
     let desc=({
       bike:pts.length+' estaciones',taxi:pts.length+' ubicaciones',camera:pts.length+' puntos de control',
       parking:pts.length+' parkings con ocupación',cycling:'Carriles y vías señalizadas',secure:pts.length+' aparcabicis seguros',traffic:pts.length+' tramos · cada 15 min',
+      civic:pts.length+' centros · '+pts.filter(p=>civicOpenStatus(p.civic).state!=='closed').length+' abiertos ahora',
       pharmacy:healthState==='loading'?'Cargando farmacias…':healthState==='ready'?pts.length+' farmacias oficiales':'Open Data Euskadi · Activar',
       dea:healthState==='loading'?'Cargando DEA…':healthState==='ready'?pts.length+' desfibriladores':'Registro oficial · Activar',
       services:servicesState==='loading'?'Cargando servicios…':servicesState==='ready'?pts.length+' puntos útiles':'Fuentes, aseos, PMR y recarga'
@@ -191,7 +197,7 @@ export function mobility(data,cam,dirty,onData){
  }
  function search(q){
   if(!q)return '';
-  const matches=points.filter(p=>clean(p.name+' '+(p.eu||'')+' '+(p.street||'')+' '+(p.sub||'')+' '+kinds[p.kind][0]+' '+kinds[p.kind][2]+' '+({bike:'bici bicicleta alquiler mugibike',parking:'parking coche',taxi:'taxis',secure:'bicis guardar',camera:'camara camaras trafico',pharmacy:'farmacia farmacias guardia salud',dea:'desfibrilador dea 112 emergencia',services:'aseo baño fuente agua ascensor pmr recarga'}[p.kind]||'')).includes(q));
+  const matches=points.filter(p=>p.kind!=='civic'&&clean(p.name+' '+(p.eu||'')+' '+(p.street||'')+' '+(p.sub||'')+' '+kinds[p.kind][0]+' '+kinds[p.kind][2]+' '+({bike:'bici bicicleta alquiler mugibike',parking:'parking coche',taxi:'taxis',secure:'bicis guardar',camera:'camara camaras trafico',pharmacy:'farmacia farmacias guardia salud',dea:'desfibrilador dea 112 emergencia',services:'aseo baño fuente agua ascensor pmr recarga'}[p.kind]||'')).includes(q));
   return rows(matches,null,50)
  }
  function nearby(p){
@@ -227,6 +233,7 @@ export function mobility(data,cam,dirty,onData){
        if(k==='traffic')body+='<small>Volumen medido en 15 minutos. Turquesa indica menos de 30 vehículos, amarillo de 30 a 99 y coral 100 o más. El gris indica que falta una lectura reciente.</small>';
        if(k==='taxi')body+='<small>Ubicaciones de OpenStreetMap. La disponibilidad de taxis no se publica aquí.</small>';
        if(k==='bike'||k==='parking')body+='<small>Disponibilidad actual publicada por la fuente.</small>';
+       if(k==='civic')body+='<small>Red de Centros Cívicos y polideportivos municipales de Vitoria-Gasteiz · Horarios públicos 2027 (general, bibliotecas, piscinas y OAC).</small>';
        if(k==='pharmacy')body+='<small>Directorio oficial de farmacias. <a href="'+esc(dutyLink('vg').url)+'" target="_blank" rel="noopener noreferrer">'+esc(dutyLink('vg').label)+' ↗</a></small>';
        if(k==='dea')body+='<small>En emergencia llama al <a href="tel:112">112</a>. Registro Vasco de DEA (actualización mensual).</small>';
        if(k==='services')body+='<small>Fuentes de agua, aseos públicos, ascensores, plazas PMR y puntos de recarga (OpenStreetMap).</small>';
@@ -237,9 +244,13 @@ export function mobility(data,cam,dirty,onData){
      return {head,body}
    }
    const p=items.get(pick.place),c=current(p),k=p.kind;
-   head=baseTag(k,p.name,p.ico||kindIcon[k]||k);
+   head=k==='civic'
+    ?'<div class="frow" style="color:#0c665a">'+icon('civic',18)+esc(p.civic.kindLabel)+'</div><h2>'+esc(p.civic.name)+'</h2>'
+    :baseTag(k,p.name,p.ico||kindIcon[k]||k);
    if(p.eu&&p.eu!==p.name)head+='<small>'+esc(p.eu)+'</small>';
-   if(k==='bike'){
+   if(k==='civic'){
+     body+=civicCardHTML(p.civic)+'<!--go-->';
+   }else if(k==='bike'){
      body+='<div class="availability">'+rowNum(c?.bikes,'Bicis disponibles')+rowNum(c?.docks,'Huecos libres')+'</div>';
      body+=c?'<small>Lectura real de las '+time(c.stamp)+'</small>':'<p>Sin lectura reciente. Consulta MugiBIKE antes de ir.</p>';
      if(c&&(!c.rent||!c.back))body+='<p class="warn">'+(!c.rent?'Alquiler desactivado. ':'')+(!c.back?'Devolución desactivada.':'')+'</p>';
@@ -269,8 +280,10 @@ export function mobility(data,cam,dirty,onData){
    }else if(k==='services'){
      body+='<p>'+esc(p.sub||'Servicio urbano · OpenStreetMap')+'</p>';
    }
-   const [label,url]=p.url?[p.urlLabel||sources[k][0],p.url]:sources[k];
-   body+='<a class="source" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+   if(k!=='civic'){
+     const [label,url]=p.url?[p.urlLabel||sources[k][0],p.url]:sources[k];
+     body+='<a class="source" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+   }
    body+=stationRows(p,stops,trips,t,board,sim)+nearby(p);
    return {head,body}
  }

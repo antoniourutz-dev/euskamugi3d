@@ -89,8 +89,8 @@ function spot(id){
  const p=dir.get(id);if(!p)return;
  hubs.reset();openPanel({spot:id,mapPoint:p});
  const m=city.models.find(m=>m.id===id);
- const dist=m?clamp(m.radius*(compact()?9:6.4),225,1400):1180;
- cam.move({x:m?.x??p.x,z:m?.z??p.z,dist,tilt:m?49:44,yaw:m?-24:0,...offset()});
+ const dist=m?clamp(m.radius*(compact()?8.2:6.2),225,1400):p.civic?(compact()?420:340):1180;
+ cam.move({x:m?.x??p.x,z:m?.z??p.z,dist,tilt:m||p.civic?49:44,yaw:m||p.civic?-24:0,...offset()});
 }
 async function nearbyServices(anchor,initialKind=''){
  const {services}=await import('./services.js');
@@ -145,7 +145,7 @@ function chosenPoint(){
  if(pick?.spot)return dir.get(pick.spot);
  if(pick?.sid)return dir.get('s-'+pick.sid);
  if(pick?.place){
-  const found=dir.get('m-'+pick.place);
+  const found=dir.get('m-'+pick.place)||dir.get(pick.place);
   if(found)return found;
   const p=mob.items.get(pick.place);
   if(p&&Number.isFinite(p.x+p.z))return {id:'m-'+p.id,c:'vg',name:p.name,x:p.x,z:p.z,ico:p.ico||p.kind,sub:p.sub||''}
@@ -155,7 +155,8 @@ function place(id){
  const p=mob.items.get(id);if(!p)return;
  if(!mob.on.has(p.kind))mob.enable(p.kind);
  changeTab(true);openPanel({place:id});
- cam.move({x:p.x,z:p.z,dist:1100,tilt:44,...offset()});
+ const isCivic=p.kind==='civic';
+ cam.move({x:p.x,z:p.z,dist:isCivic?(compact()?420:340):1100,tilt:isCivic?49:44,yaw:isCivic?-24:cam.target.yaw,...offset()});
 }
 function list(k){
  if(k!=='near'&&!mob.on.has(k))mob.enable(k);
@@ -449,7 +450,10 @@ function renderPanel(force=false){
    ({head,body}=hubs.panel(p,{mob,net,trips,now,sim:false}));
  }else if(pick.place||pick.list){
    ({head,body}=mob.panel(pick,net.stops,trips,now,board,false));
-   if(pick.place&&chosenPoint())body=routeButtons()+body;
+   if(pick.place&&chosenPoint()){
+    const slot=body.indexOf('<!--go-->');
+    body=slot>=0?body.slice(0,slot)+routeButtons()+body.slice(slot+9):routeButtons()+body;
+   }
  }else if(pick.sid){
    const s=net.stops[pick.sid];
    const deps=board(trips,s.id,now),fav=isFavoriteStop('vg',s.id);

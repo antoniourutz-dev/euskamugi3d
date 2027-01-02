@@ -66,6 +66,7 @@ tower:'<path d="M8 22V6l4-4 4 4v16M5 22h14M11 9h2m-2 4h2m-2 4h2"/>',
 pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
 dea:'<path d="M12 20.5 4.7 13.6a5 5 0 0 1 7.3-6.8 5 5 0 0 1 7.3 6.8Z"/><path d="m12.8 8.5-2.6 4h3.2l-2.2 3.5"/>',
 phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
+civic:'<path d="M3 10 12 4l9 6"/><path d="M4 20h16M6 10v10M18 10v10M10 20v-5a2 2 0 0 1 4 0v5"/><path d="M9.5 10.5h5"/>',
 };
 export function icon(name,size=20){return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>'}
 export const colors={TG1:'#4af2bc',TG2:'#46b7ff',A:'#ffb34e',B:'#ff659f','1':'#ffe267','3':'#65ddff','4':'#ff777a','5':'#b0e865','6':'#be96ff','7':'#ffc492','8':'#ff984e','9':'#7b9dff','10':'#66db8f','11':'#98d7bb',G1:'#c3aeff',G2:'#d7aaeb',G3:'#a398f7',G4:'#dab1ff',G6:'#929ffc',E1:'#bbe066',E7:'#dabfea'};
@@ -73,7 +74,7 @@ export const lineLabel=k=>k==='A'||k==='B'?'BEI '+k:/^\d+$/.test(k)?'L'+k:k;
 export const type=k=>k.startsWith('TG')?'tram':'bus';
 export function makeSprites(){
  const sprites={};
- for(let kind of ['flag','warning','tram','bus','bike','taxi','camera','parking','secure','traffic','cycling','rail','plane','pin','walk','star','church','palace','museum','stadium','health','dea','water','toilet','charge','lift','accessible','repair','shop','theatre','bridge','leaf','castle','tower']){
+ for(let kind of ['flag','warning','tram','bus','bike','taxi','camera','parking','secure','traffic','cycling','rail','plane','pin','walk','star','church','palace','museum','stadium','health','dea','civic','water','toilet','charge','lift','accessible','repair','shop','theatre','bridge','leaf','castle','tower']){
   let img=new Image();
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(icon(kind,40).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replaceAll('currentColor','#071824').replace('1.85','2.3'));
   sprites[kind]=img

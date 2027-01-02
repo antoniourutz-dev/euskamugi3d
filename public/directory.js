@@ -1,5 +1,6 @@
 import {icon,lineLabel} from './icons.js';
 import {kinds} from './mobility.js';
+import {CIVIC_CENTERS} from './civic-data.js';
 const special=[
  ['coach',-772,-1060,'Estación de autobuses','Plaza de Euskaltzaindia · Interurbanos','bus','autobus geltokia intermodal bus estación autocares alavabus alsa estación de buses','Est. de autobuses'],
  ['rail',192,936,'Estación de tren','Calle Eduardo Dato · Vitoria-Gasteiz','rail','tren trenes ferrocarril renfe adif geltokia tren geltokia trenbidea estación de ferrocarril','Est. de tren'],
@@ -43,14 +44,18 @@ export function directory(data,net,mob){
   p.index=clean([p.name,p.alias||'',p.sub||''].join(' '));p.priority=priority;records.set(p.id,p);
  };
  for(let p of landmarks)add({...p},1);
+ for(let c of CIVIC_CENTERS){
+  add({id:c.id,x:c.x,z:c.z,name:c.name,sub:c.district+' · '+c.kindLabel,ico:'civic',civic:c,alias:[c.eu,c.address,c.alias,c.facilities.join(' ')].join(' ')},1);
+ }
  for(let [x,z,name,eu,kind] of data.places){
   if(landmarks.some(p=>Math.hypot(p.x-x,p.z-z)<24&&clean(p.name).includes(clean(name))))continue;
+  if(CIVIC_CENTERS.some(c=>Math.hypot(c.x-x,c.z-z)<95&&/centro civico|deporte|biblioteca/.test(clean(kind))&&clean(c.name+' '+c.alias).includes(clean(name).replace(/^(cc|c c|centro civico|biblioteca|piscinas|polideportivo|complejo deportivo)\s+/,'').replace(/\s+ge$/,''))))continue;
   add({x,z,name,sub:kind+(eu?' · '+eu:''),id:'g'+records.size,ico:'pin'},4);
  }
  for(let p of Object.values(net.stops)){
   add({x:p.x,z:p.z,id:'s-'+p.id,station:p.id,sub:'Parada · '+p.lines.map(lineLabel).join(' · ')+(p.code?' · '+p.code:''),name:p.name,ico:p.lines.some(k=>k.startsWith('TG'))?'tram':'bus',alias:p.desc},2)
  }
- for(let p of mob.items.values())if(p.kind!=='traffic'){
+ for(let p of mob.items.values())if(p.kind!=='traffic'&&p.kind!=='civic'){
   add({x:p.x,z:p.z,id:'m-'+p.id,place:p.id,sub:kinds[p.kind][0],name:p.name,ico:p.kind,alias:[p.eu,p.street,p.kind==='bike'?'bicicleta alquiler':''].join(' ')},5)
  }
  for(let [name,alias,addresses] of data.streets){

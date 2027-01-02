@@ -10,6 +10,7 @@ import {terrainRenderer,baseTerrain} from './terrain-renderer.js';
 const PI=Math.PI, H=PI/180;
 import {paintLand} from './relief29.js';
 import {lighting} from './light29.js';
+import {mountChristmas} from './christmas.js';
 const rgb=new T.Color(),matrix=new T.Matrix4();
 function detailTile(scene,tiles,invalidate,span=1100){
  const mid=span>1100,street=span<350,limit=mid?6500:street?195:1140;
@@ -122,7 +123,7 @@ export function cameraSystem(canvas,city,net,invalidate){
  function light(skyData){
    lastLight=skyData;
    const {light,phase,clouds,gold}=lighting(skyData);
-   skyLevel=light;glow?.(light);
+   skyLevel=light;glow?.(light);xmas?.update(typeof performance!=='undefined'?performance.now()*.001:0,light);
    if(!renderer){
     canvas.style.filter='brightness('+(.33+light*.69)+') sepia('+(.23*gold)+') saturate('+(1.08-light*.19)+')';
     return
@@ -143,7 +144,7 @@ export function cameraSystem(canvas,city,net,invalidate){
  const span=city.bounds?Math.max(east-west,south-north)+4900:size;
  const maxDist=city.bounds?235000:17500;
  const camera=new T.PerspectiveCamera(39,1,1,city.bounds?360000:36000),scene=new T.Scene();
- let glow,woods,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1,contextLost=false;
+ let glow,woods,xmas,animationTime,tiles,ready,renderer,shadow,ctx,drawFleet,drawDetail,buildingFocus,terrainMesh,w=0,h=0,scaleH=1,contextLost=false;
  const onLost=e=>{e.preventDefault();contextLost=true};
  const onRestored=()=>{contextLost=false;illuminate();invalidate?.()};
  const mat=new T.Matrix4();
@@ -188,7 +189,12 @@ export function cameraSystem(canvas,city,net,invalidate){
   shadow=new T.Mesh(new T.PlaneGeometry(135,135),new T.ShadowMaterial({opacity:.295,color:0x122c53,depthWrite:false}));
   shadow.rotation.x=-PI/2;shadow.receiveShadow=true;shadow.frustumCulled=false;shadow.renderOrder=4;
   scene.add(sky,sun,sun.target,shadow);
-  woods=forest(city,scene,+net.day.slice(4,6));city.onShelter=woods.clear;glow=insertLandmarks(city.models,scene);illuminate();drawFleet=net.regional?{render(){}}:streetScene(scene,net,inView,city)
+  woods=forest(city,scene,+net.day.slice(4,6));city.onShelter=woods.clear;glow=insertLandmarks(city.models,scene);xmas=mountChristmas(scene,new Date(),!city.bounds);
+  if(!city.bounds){
+   const pad=(x,z,r)=>({x,z,curb:r*2,covers:(tx,tz,tr)=>Math.hypot(tx-x,tz-z)<r+tr});
+   woods.clear([pad(-751,-558,38),pad(-1160,1568,26),...(xmas?[pad(117,412,9),pad(148,414,7.5),pad(208,392,7.5)]:[])])
+  }
+  illuminate();drawFleet=net.regional?{render(){}}:streetScene(scene,net,inView,city)
  }catch(err){
   if(renderer){tiles?.dispose();throw err}
   city.terrainImage?.close();
@@ -311,6 +317,7 @@ export function cameraSystem(canvas,city,net,invalidate){
    shadow.position.set(state.x,.188,state.z);
    shadow.visible=renderer.shadowMap.autoUpdate=nearby;
    shadow.material.opacity=.12+.19*skyLevel;
+   xmas?.update(typeof performance!=='undefined'?performance.now()*.001:0,skyLevel);
    drawFleet.render(state,fleet,colors,filter,itinerary,skyLevel,animationTime);renderer.render(scene,camera)}
   else if(mapChange)paintFallback(following)
  }
@@ -357,6 +364,7 @@ export function cameraSystem(canvas,city,net,invalidate){
    software(context,scene,project,camera,skyLevel)
  }
  function dispose(){
+  xmas?.dispose();
   tiles?.dispose();
   window.removeEventListener('maplighting',illuminate);
   canvas.removeEventListener('webglcontextlost',onLost,false);

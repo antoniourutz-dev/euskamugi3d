@@ -763,6 +763,111 @@ test('weather-art.js genera ilustraciones únicas y curva horaria, sin aviso apr
  assert.ok(swSource().includes('/weather-art.js'),'SW incluye /weather-art.js')
 });
 
+test('Centros cívicos y Polideportivo San Andrés: horarios 2027, estado en vivo, ilustración SVG y volúmenes 3D',async()=>{
+ const {CIVIC_CENTERS,CIVIC_BY_ID,civicOpenStatus,civicCardHTML}=await import('../public/civic-data.js');
+ const {civicArt}=await import('../public/civic-art.js');
+ const {gasteiz}=await import('../public/gasteiz.js');
+
+ assert.equal(CIVIC_CENTERS.length,18,'14 Centros Cívicos + 4 polideportivos municipales');
+ for(const id of ['civic-sanandres','civic-arana','civic-salburua','civic-zabalgana','civic-ibaiondo','civic-aldabe','civic-elpilar','civic-hegoalde','civic-iparralde','civic-judimendi','civic-lakua','civic-arriaga','civic-abetxuko','civic-ariznabarra','civic-elcampillo','civic-mendizorrotza','civic-aranalde','civic-landazuri']){
+  const c=CIVIC_BY_ID.get(id);
+  assert.ok(c,'Falta centro '+id);
+  assert.ok(Number.isFinite(c.x)&&Number.isFinite(c.z),id+' coordenadas válidas');
+  assert.match(c.phone,/^\+34945/,id+' teléfono municipal');
+  assert.match(c.url,/^https:\/\/www\.vitoria-gasteiz\.org\//,id+' ficha oficial')
+ }
+
+ const sanAndres=CIVIC_BY_ID.get('civic-sanandres');
+ const arana=CIVIC_BY_ID.get('civic-arana');
+ // Saturday Jan 2, 2027 11:30 Madrid (10:30 UTC) -> both open!
+ const satMorning=new Date('2027-01-02T10:30:00Z');
+ assert.equal(civicOpenStatus(sanAndres,satMorning).state,'open');
+ assert.equal(civicOpenStatus(arana,satMorning).state,'open');
+ // Saturday Jan 2, 2027 16:00 Madrid (15:00 UTC) -> San Andrés open, Arana closed (closes 14:00 Sat)
+ const satAfternoon=new Date('2027-01-02T15:00:00Z');
+ assert.equal(civicOpenStatus(sanAndres,satAfternoon).state,'open');
+ assert.equal(civicOpenStatus(arana,satAfternoon).state,'closed');
+ // Jan 1 -> closed municipal holiday
+ assert.equal(civicOpenStatus(sanAndres,new Date('2027-01-01T11:00:00Z')).state,'closed');
+ // Dec 24 at 13:30 Madrid -> closing soon (14:00 half day)
+ assert.equal(civicOpenStatus(sanAndres,new Date('2026-12-24T12:30:00Z')).state,'soon');
+ // Sunday -> Arana closed, San Andrés open
+ assert.equal(civicOpenStatus(arana,new Date('2027-01-03T11:00:00Z')).state,'closed');
+ assert.equal(civicOpenStatus(sanAndres,new Date('2027-01-03T11:00:00Z')).state,'open');
+
+ // Bespoke SVG illustrations have unique gradient IDs
+ const art1=civicArt(sanAndres,{state:'open',label:'Abierto ahora'});
+ const art2=civicArt(sanAndres,{state:'open',label:'Abierto ahora'});
+ assert.match(art1,/class="civicHero"/);
+ assert.notEqual(art1,art2,'IDs de gradiente SVG únicos por tarjeta');
+
+ const card=civicCardHTML(CIVIC_BY_ID.get('civic-salburua'),satMorning);
+ assert.match(card,/Horario general/);
+ assert.match(card,/Biblioteca/);
+ assert.match(card,/Piscina cubierta/);
+ assert.match(card,/tel:\+34945161637/);
+ assert.match(card,/Ficha Ayuntamiento/);
+
+ // 3D architectural buildings added for missing San Andrés & Mendizorrotza indoor pools
+ const saSpec=gasteiz.find(m=>m.id==='civic-sanandres');
+ const mzSpec=gasteiz.find(m=>m.id==='civic-mendizorrotza');
+ assert.ok(saSpec&&saSpec.none,'Polideportivo San Andrés modelado en 3D');
+ assert.ok(mzSpec&&mzSpec.none,'Pabellón Mendizorrotza modelado en 3D');
+ const saModel=saSpec.make();
+ const mzModel=mzSpec.make();
+ assert.ok(saModel.faces.length>40,'San Andrés tiene volumen 3D detallado');
+ assert.ok(mzModel.faces.length>20,'Mendizorrotza tiene volumen 3D detallado');
+ assert.ok(Math.hypot(saModel.x-sanAndres.x,saModel.z-sanAndres.z)<5);
+
+ const sw=swSource();
+ for(const f of ['/civic-data.js','/civic-art.js'])assert.ok(sw.includes(f),'SW incluye '+f)
+});
+
+test('Ambientación navideña 3D (Vitoria): fechas 1 dic – 7 ene, noria, tiovivo, árbol e iluminación de calles',async()=>{
+ const T=await import('../public/lib/three.module.min.js');
+ const {isChristmasSeason,mountChristmas,CHRISTMAS_STREETS,CHRISTMAS_SPOTS}=await import('../public/christmas.js');
+
+ // Seasonal date boundaries
+ assert.equal(isChristmasSeason('20261130'),false);
+ assert.equal(isChristmasSeason('20261201'),true);
+ assert.equal(isChristmasSeason('20261225'),true);
+ assert.equal(isChristmasSeason('20270102'),true);
+ assert.equal(isChristmasSeason('20270107'),true);
+ assert.equal(isChristmasSeason('20270108'),false);
+ assert.equal(isChristmasSeason('20260715'),false);
+
+ // Off-season or non-Vitoria returns null
+ const emptyScene=new T.Scene();
+ assert.equal(mountChristmas(emptyScene,'20270615',true),null);
+ assert.equal(mountChristmas(emptyScene,'20270102',false),null);
+ assert.equal(emptyScene.children.length,0);
+
+ // Christmas in Vitoria mounts Noria, Tiovivo, Tree & main streets lighting
+ const scene=new T.Scene();
+ const mounted=mountChristmas(scene,'20270102',true);
+ assert.ok(mounted&&mounted.root);
+ assert.equal(scene.children.length,1);
+ assert.ok(mounted.root.getObjectByName('christmas-noria'),'Noria en Virgen Blanca');
+ assert.ok(mounted.root.getObjectByName('christmas-tiovivo'),'Tiovivo en Virgen Blanca');
+ assert.ok(mounted.root.getObjectByName('christmas-tree'),'Árbol en Plaza de España');
+ assert.ok(mounted.root.getObjectByName('christmas-streets'),'Iluminación en calles principales');
+ assert.ok(mounted.archCount>=60,'Al menos 60 arcos luminosos en calles principales');
+ assert.ok(CHRISTMAS_STREETS.length>=7);
+ // Ensure Noria & Tiovivo stay clear of Battle of Vitoria monument (137, 381, r=9.8)
+ assert.ok(Math.hypot(CHRISTMAS_SPOTS.noria.x-137,CHRISTMAS_SPOTS.noria.z-381)>20);
+ assert.ok(Math.hypot(CHRISTMAS_SPOTS.tiovivo.x-137,CHRISTMAS_SPOTS.tiovivo.z-381)>20);
+ // Animate cleanly across day & night
+ mounted.update(12.5,0.0);
+ mounted.update(25.0,1.0);
+ mounted.root.updateMatrixWorld(true);
+ assert.ok(mounted.root.matrixWorld.elements.every(Number.isFinite));
+ // Clean dispose removes from scene
+ mounted.dispose();
+ assert.equal(scene.children.length,0);
+ assert.ok(swSource().includes('/christmas.js'),'SW incluye /christmas.js')
+});
+
+
 
 
 

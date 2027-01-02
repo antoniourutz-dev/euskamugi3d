@@ -268,6 +268,54 @@ function boulevard([plan]){
  }})
 }
 
+// --- Polideportivo San Andrés: aquatic hall over the pools + clear-span sports pavilion ---
+function sanAndres(){
+ const k=sculpture('civic-sanandres',-751,-558,.214,48),sand='#f3ead6',teal='#2a948a',roof='#d7e0e4',coral='#d96d49';
+ // North aquatic wing covering both 25 m and teaching pools.
+ const pool=rect(-8,-11,54,24);
+ k.prism(pool,0,7.8,sand,roof);
+ k.windows(pool,1.2,4.8,{step:4.4,w:1.65,trim:white,pane:PANE,least:6});
+ k.cornice(pool,7.4,.55,.35,teal);
+ // Vaulted skylight roof over the swimming pools.
+ const vault=i=>{const a=i/8*PI;return [-11-cos(a)*10.5,7.8+sin(a)*3.4]};
+ for(let i=0;i<8;i++){
+  const [z0,y0]=vault(i),[z1,y1]=vault(i+1),sky=i===3||i===4;
+  k.face(sky?'#86ccd8':i%2?'#e7eef0':'#dae3e7',[-33,y0,z0],[17,y0,z0],[17,y1,z1],[-33,y1,z1])
+ }
+ for(const x of [-33,17]){
+  const arc=Array.from({length:9},(_,i)=>{const [z,y]=vault(i);return [x,y,z]});
+  k.face(PANE,...arc)
+ }
+ // South multi-sport & pádel pavilion.
+ const hall=rect(4,17,48,26);
+ k.prism(hall,0,10.6,'#ece5d6','#cfd8dd');
+ k.windows(hall,6.2,2.8,{step:4.2,w:1.5,trim:white,pane:PANE,least:6});
+ k.cornice(hall,10.1,.65,.4,white);
+ for(let i=-2;i<=2;i++)k.box(4+i*8.5,17,3.4,19,10.6,1.2,'#93cbd7',white);
+ // East entrance lobby and canopy facing Calle Argentina.
+ const lobby=rect(25,2,14,17);
+ k.prism(lobby,0,5.2,sand,'#dce4e7');
+ k.windows(lobby,.9,3.4,{step:3.6,w:1.3,trim:white,pane:PANE,least:4});
+ k.box(31.5,2,6.5,13,4.9,.55,coral,teal);
+ for(const z of [-3.5,2,7.5])k.box(34.2,z,.35,.35,0,4.9,white);
+ return k.model
+}
+
+// --- Complejo Deportivo Mendizorrotza: indoor aquatic & sports pavilion ---
+function mendizorrotzaComplex(){
+ const k=sculpture('civic-mendizorrotza',-1160,1568,.14,42),sand='#f5ede0',teal='#248494',roof='#dae2e6';
+ const main=rect(0,0,44,32);
+ k.prism(main,0,8.6,sand,roof);
+ k.windows(main,1.3,4.8,{step:4.6,w:1.6,trim:white,pane:PANE,least:6});
+ k.cornice(main,8.2,.6,.35,teal);
+ const deck=rect(0,0,34,20);
+ k.skirt(deck,inset(deck,4),8.6,2.6,'#7fc3d4');
+ k.lid(inset(deck,4),11.2,'#cbe8ee');
+ k.box(0,18.2,18,5.6,4.5,.55,teal,white);
+ for(const x of [-7,0,7])k.box(x,20.4,.35,.35,0,4.5,white);
+ return k.model
+}
+
 // «also» lists the other footprints that each model replaces.
 export const gasteiz=[
  {id:'hua',at:[-1187,-583],also:[[-1215,-500],[-1255,-595],[-1185,-625],[-1164,-584],[-1189,-567],[-1184,-650]],make:(p,o,all)=>txagorritxu(all)},
@@ -277,6 +325,8 @@ export const gasteiz=[
  {id:'buesa',at:[2725,-1562],make:buesa},
  {id:'cupula',at:[2936,-1549],make:shell},
  {id:'mendi',none:true,make:mendizorrotza},
+ {id:'civic-sanandres',none:true,make:sanAndres},
+ {id:'civic-mendizorrotza',none:true,make:mendizorrotzaComplex},
  {id:'rail',at:[193,944],make:rail},
  {id:'boulevard',at:[559,-1340],make:(p,o,all)=>boulevard(all)}
 ];
