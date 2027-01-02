@@ -34,14 +34,14 @@ function cercanias(today){
  }
  return national.job
 }
-const extended=new WeakSet();
+const extended=new WeakSet(),journeyCache='gasteiz3d-journey-v3',staleRefreshed=new Set();
 async function program(op,day,useCalendar=false,wide=false,forceRefresh=false){
  let d=forceRefresh?null:programs.get(op);
  if(supports(d,op,day)&&(!wide||extended.has(d)))return d;
  const url=base+(op==='vg'?'network':(regional(op)?'regional-':wide?'zone-':'area-')+op)+'.json';
  let stored;
  if(!forceRefresh){
-  try{stored=await (await (await caches.open('gasteiz3d-journey-v2')).match(url))?.json()}catch{}
+  try{stored=await (await (await caches.open(journeyCache)).match(url))?.json()}catch{}
   d=supports(stored,op,day)?stored:await json(url);
  }
  const today=local().day;
@@ -60,7 +60,8 @@ async function program(op,day,useCalendar=false,wide=false,forceRefresh=false){
    }
    if(supports(next,op,day)){
     d=next;
-    try{const store=await caches.open('gasteiz3d-journey-v2');await store.put(url,Response.json(d))}catch{}
+    staleRefreshed.add(op+'|'+today);
+    try{const store=await caches.open(journeyCache);await store.put(url,Response.json(d))}catch{}
    }
   }catch{}
  }
@@ -199,7 +200,7 @@ async function townProgram(op,q){
   const src={};
   bundled.set(op,src);
   src.cached=(async()=>{
-   try{return await (await (await caches.open('gasteiz3d-journey-v2')).match(url))?.json()}catch{}
+   try{return await (await (await caches.open(journeyCache)).match(url))?.json()}catch{}
   })()
  }
  const src=bundled.get(op),cached=await src.cached;
@@ -294,7 +295,7 @@ async function load(q,withStreet){
     rows.push(r)
    }
   }
-  const staleIds=current&&!boardOnly&&(loc[op]?.size||0)>0&&matchedFixes===0&&(data.day||data.start||'')<today;
+  const staleIds=current&&!boardOnly&&(loc[op]?.size||0)>0&&matchedFixes===0&&!staleRefreshed.has(op+'|'+today);
   status.push({op,name,updated:data.day||data.start,updates,n,mirror,staleIds,sources:current?loc[op]?.sources:null})
  }
  if(paths.includes(boardPath))platforms(rows,day,departures,raw[boardPath],now);

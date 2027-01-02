@@ -29,14 +29,26 @@ document.addEventListener('click',e=>{
 });
 refresh();
 if('serviceWorker'in navigator&&window.isSecureContext){
+ const hadController=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!hadController)return;
+  try{
+   const last=Number(sessionStorage.getItem('em3d-sw-reload')||0);
+   if(Date.now()-last<15000)return;
+   sessionStorage.setItem('em3d-sw-reload',String(Date.now()))
+  }catch{}
+  location.reload()
+ });
  window.addEventListener('load',()=>{
   function install(){
   navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{
    const check=()=>{if(!reg.active&&!reg.installing&&!reg.waiting){offline='error';refresh()}};
    reg.installing?.addEventListener('statechange',check);
+   if(hadController)reg.update().catch(()=>{});
    return navigator.serviceWorker.ready
   }).then(()=>{offline='ready';refresh()}).catch(()=>{offline='error';refresh()})
   }
+  if(hadController)return install();
   const schedule=()=>window.requestIdleCallback?requestIdleCallback(install,{timeout:3500}):setTimeout(install,800);
   const splash=document.getElementById('loading');
   if(!splash||splash.hidden)return schedule();

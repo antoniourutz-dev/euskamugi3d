@@ -14,7 +14,7 @@ async function prepare(){
  const cache=await open(),queue=[...paths].filter(path=>!optional(path));
  async function fill(){
   while(queue.length){
-   const path=queue.shift(),r=await fetch(path,{credentials:'same-origin',priority:'low',cache:'default'});
+   const path=queue.shift(),r=await fetch(path,{credentials:'same-origin',priority:'low',cache:'no-cache'});
    const mime=r.headers.get('content-type')||'';
    if(r.status!==200||r.redirected||mime.includes('text/html')!==path.endsWith('.html'))throw Error('Recurso no disponible');
    if(path.endsWith('.html')&&!(await r.clone().text()).includes('href="/manifest.webmanifest"'))throw Error('Acceso requerido');
@@ -23,19 +23,20 @@ async function prepare(){
  }
  await Promise.all([fill(),fill(),fill()])
 }
-self.addEventListener('install',e=>e.waitUntil(prepare()));
+self.addEventListener('install',e=>e.waitUntil(prepare().then(()=>self.skipWaiting?.())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
- for(const old of await caches.keys())if(old.startsWith(prefix)&&old!==id)await caches.delete(old);
+ for(const old of await caches.keys())if((old.startsWith(prefix)&&old!==id)||old==='gasteiz3d-journey-v2')await caches.delete(old);
  await self.clients.claim()
 })()));
+const networkFirst=path=>path.endsWith('.html')||/^\/[^/]+\.(?:js|css)$/.test(path);
 self.addEventListener('fetch',e=>{
  const path=key(e.request);
  if(!path)return;
  e.respondWith((async()=>{
   const cache=await open();
-  // Non-HTML assets live in a content-hashed cache, so Cache-First is always fresh
-  // for the active SW version. HTML stays Network-First to honor auth and updates.
-  if(!path.endsWith('.html')){
+  // Heavy libraries, fonts, icons and data snapshots stay Cache-First.
+  // HTML and root app modules use Network-First so deploys never mix new HTML with stale JS/CSS.
+  if(!networkFirst(path)){
    const cached=await cache.match(path);
    if(cached)return cached;
    const r=await fetch(e.request);
@@ -44,9 +45,18 @@ self.addEventListener('fetch',e=>{
    }
    return r
   }
-  // Always honor login redirects and HTTP errors when connected.
+  // Always honor login redirects and HTTP errors on HTML when connected.
   try{
-   return await fetch(e.request)
+   const r=await fetch(e.request);
+   const isHtml=!!r.headers.get('content-type')?.includes('text/html');
+   if(r.status===200&&!r.redirected&&isHtml===path.endsWith('.html')){
+    if(!path.endsWith('.html')||(await r.clone().text()).includes('href="/manifest.webmanifest"'))
+     cache.put(path,r.clone()).catch(()=>{})
+   }else if(!path.endsWith('.html')&&!r.ok){
+    const fallback=await cache.match(path);
+    if(fallback)return fallback
+   }
+   return r
   }
   catch(error){
    const r=await cache.match(path);

@@ -547,6 +547,36 @@ test('Capas activables de servicios, pantalla del tiempo y carga rápida en Bilb
  const tw=read('public/travel-worker.js','utf8');
  assert.match(tw,/11000:23000/);
  const vj=read('public/viaje.js','utf8');
- assert.match(vj,/mode==='urban'\?15000:30000/)
+ assert.match(vj,/mode==='urban'\?15000:30000/);
+ assert.match(tw,/gasteiz3d-journey-v3/);
+ assert.match(tw,/staleRefreshed/)
 });
+
+test('Service Worker activa skipWaiting, purga journey-v2 y actualiza módulos JS/CSS en Network-First',async()=>{
+ const vm=await import('node:vm');
+ const events={},storage=new Map(),deleted=[],hits=[];
+ let skipped=false;
+ const cache={put:async(k,v)=>storage.set(k,v),match:async k=>storage.get(k)?.clone()};
+ const ctx={URL,self:{location:{origin:'https://local.test'},addEventListener:(k,fn)=>events[k]=fn,skipWaiting(){skipped=true},clients:{claim(){}}},
+  caches:{open:async()=>cache,keys:async()=>['gasteiz3d-static-old','gasteiz3d-journey-v2'],delete:async k=>deleted.push(k)},
+  fetch:async req=>{
+   const path=typeof req==='string'?req:new URL(req.url).pathname;
+   hits.push(path);
+   return new Response(read('public'+path),{headers:{'content-type':path.endsWith('.html')?'text/html':'application/javascript'}})
+  }};
+ vm.runInNewContext(swSource(),ctx);
+ for(const type of ['install','activate']){let done;events[type]({waitUntil:f=>done=f});await done}
+ assert.equal(skipped,true,'install debe llamar a skipWaiting');
+ assert.ok(deleted.includes('gasteiz3d-static-old'));
+ assert.ok(deleted.includes('gasteiz3d-journey-v2'));
+ hits.length=0;
+ const readSw=async url=>{let response;events.fetch({request:new Request(new URL(url,'https://local.test')),respondWith:p=>response=p});return response};
+ assert.ok((await readSw('/lib/leaflet.js')).ok);
+ assert.equal(hits.length,0,'/lib/* sigue Cache-First');
+ assert.ok((await readSw('/mobility28.js')).ok);
+ assert.equal(hits.length,1,'Los módulos raíz JS usan Network-First al haber red');
+ ctx.fetch=async()=>{throw Error('offline')};
+ assert.ok((await readSw('/mobility28.js')).ok,'Sin red cae al caché actualizado')
+});
+
 
