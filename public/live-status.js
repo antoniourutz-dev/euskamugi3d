@@ -37,20 +37,18 @@ export function liveStatus(refresh){
   const scheduleOnly=!hidden&&!offline&&!n&&!totalEst&&!initial&&!!meta?.scheduleOnly;
   const linesOff=!hidden&&!offline&&!n&&!totalEst&&!initial&&!!meta?.off;
   const state=hidden||linesOff?'hidden':offline?'offline':n?'ready':totalEst?'forecast':initial?'loading':scheduleOnly?'schedule':'none';
-  const label=linesOff?'Líneas apagadas':state==='forecast'?(f&&!est?'Previsión en directo':'Estimado · horario'):{hidden:'Solo líneas',offline:'Sin conexión',ready:'En directo',loading:'Conectando',schedule:'Solo horarios',none:'Sin posiciones'}[state];
+  const mixed=state==='ready'&&totalEst>0;
   const age=Math.max(0,Math.floor(now-latest));
-  const subtitle=linesOff?'Activa una red':hidden?'Ver vehículos':
-   n&&totalEst?n+' GPS · '+totalEst+' est. · '+(age<3?'ahora':age+' s'):
-   n?n+(n===1?' vehículo':' vehículos')+' · '+(age<3?'ahora':age+' s'):
-   f&&!est?f+' tranv. est. · '+age+' s':
-   totalEst?totalEst+(totalEst===1?' vehículo':' vehículos')+' · sin GPS':
-   scheduleOnly?(meta?.otherLive?meta.otherLive+' en otras líneas':'Sin GPS del operador'):
-   initial&&!offline?'Buscando GPS':meta?.otherLive?meta.otherLive+' en otras líneas':'Toca para actualizar';
-  const text=state+'|'+label+' · '+subtitle;
+  const label=linesOff?'Sin líneas':hidden?'Solo líneas':offline?'Sin conexión':state==='ready'?String(n):state==='forecast'?String(totalEst):initial?'Conectando':scheduleOnly?'Solo horarios':'Sin vehículos';
+  const subtitle=mixed?String(totalEst):(!n&&!totalEst&&!hidden&&!linesOff&&!offline&&meta?.otherLive?meta.otherLive+' en otras':'');
+  const text=state+'|'+(mixed?'m':'')+'|'+label+'|'+subtitle;
   if(text===last)return;
-  last=text;control.dataset.state=state;
-  caption.textContent=label;reading.textContent=subtitle;
-  control.title=linesOff?'Activa alguna línea para ver posiciones':hidden?'Volver a mostrar vehículos':scheduleOnly?'Estas líneas solo publican horarios oficiales sin GPS. Consulta las salidas en Paradas.':label+' · '+(n?'Última lectura GPS hace '+age+' s. ':'')+'GPS (verde): posiciones publicadas por el operador. '+(totalEst?'Estimado (ámbar): posición calculada según horario oficial sin GPS. ':'')+'Actualizar posiciones';
+  last=text;control.dataset.state=state;control.dataset.mixed=mixed?'1':'';
+  caption.textContent=label;reading.textContent=subtitle;reading.hidden=!subtitle;
+  const parts=[];
+  if(n)parts.push(n+' con GPS (hace '+(age<3?'menos de 3 s':age+' s')+')');
+  if(totalEst)parts.push(totalEst+(totalEst===1?' estimado':' estimados')+' por horario');
+  control.title=linesOff?'Activa alguna línea para ver vehículos':hidden?'Volver a mostrar vehículos':offline?'Sin conexión':parts.length?parts.join(' · ')+' · Actualizar':scheduleOnly?'Solo horarios oficiales sin GPS':initial?'Consultando posiciones…':'Sin vehículos activos · Actualizar';
   control.setAttribute('aria-label',control.title)
  }
 }

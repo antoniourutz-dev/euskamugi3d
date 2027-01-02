@@ -277,7 +277,7 @@ export function cartography(cam,city,net,mob,custom=null){
     let k=v.t.k,c=colors[k],chosen=selected?.uid===key;
     if(!chosen&&(used>=budget.total||(counts.get(k)||0)>=budget.perLine||dim&&k!==selected.k))continue;
     const estBadge=!v.gps&&(v.forecast||v.scheduled||v.estimated);
-    const tag=lineLabel(k)+(estBadge?' · Est.':''),small=compact&&!chosen;
+    const tag=lineLabel(k),small=compact&&!chosen;
     const portrait=!close||cam.ppm<3.7;
     const height=portrait?(small?29:34):24,fs=small?11.5:12.5;
     ui.font=font(800,fs);
@@ -300,14 +300,15 @@ export function cartography(cam,city,net,mob,custom=null){
     boxes.push([left-3,top-3,ww+6,height+6]);
     ui.lineWidth=2;ui.strokeStyle=c;ui.beginPath();ui.moveTo(x+dx*6/Math.hypot(dx,dy),y+dy*6/Math.hypot(dx,dy));ui.lineTo(cx,cy);ui.stroke();
     ui.shadowBlur=6;ui.shadowColor='#10344764';ui.shadowOffsetY=3;
-    fillBox(ui,left-1.6,top-1.6,ww+3.2,height+3.2,11,chosen?'#f89d22':estBadge?'#a95d16':'#164457');
+    fillBox(ui,left-1.6,top-1.6,ww+3.2,height+3.2,11,chosen?'#f89d22':'#164457');
     ui.shadowBlur=ui.shadowOffsetY=0;
-    fillBox(ui,left,top,ww,height,10,estBadge?'#fff1c8':'#fffefa');
+    fillBox(ui,left,top,ww,height,10,'#fffefa');
     const a=portrait?(small?34:42):0;
     if(portrait)ui.drawImage(miniature(v.t),left+.5,cy-(a+7)*.357,a+7,(a+7)*.714);
     fillBox(ui,left+a+3,top+3,ww-a-6,height-6,7,c);
     ui.textAlign='center';ui.textBaseline='middle';ui.fillStyle='#102f41';
     ui.fillText(tag,cx+a/2,cy+.6);
+    if(v.gps||estBadge)circle(ui,left+ww-1.5,top+1.5,4.2,v.gps?'#26d99a':'#f49c2c','#112838',1.6);
     ui.globalAlpha=1;
     hits.push({key,rect:[left-4,top-4,ww+8,height+8],v});
   }

@@ -13,7 +13,7 @@ const met=w=>w?Math.round(w.temp)+'°':'';
 const symbol=(w,s)=>icon(w?.mm>.1||w?.code>=51?'rain':w?.cloud>65?'cloud':s.light>.45?'sun':'moon',20);
 export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
  const feeds=new Map(),badge=$('advisor');
- let recentOnly=false,showMinor=false,current=[],agenda=[],active=[],wxAlerts=[],nowSky,weather,road=[],version=0,stamp='',lastUI='';
+ let recentOnly=false,showOnMap=false,current=[],agenda=[],active=[],wxAlerts=[],nowSky,weather,road=[],version=0,stamp='',lastUI='';
  function request(id,parse,ttl,force=false){
   const was=feeds.get(id);
   if(was?.task)return was.task;
@@ -61,7 +61,7 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
    return {version,day,weather:feeds.get('weather')?.data,weatherAlerts:feeds.get('weather/alerts/vg')?.data||[],incidents:realTravel?!!feeds.get('incidents')?.ok:null,works:!!feeds.get('works')?.ok,agenda:!!feeds.get('events/'+day)?.ok,points:[...points(),...feeds.get('works')?.data||[],...(realTravel&&feeds.get('incidents')?.ok?feeds.get('incidents').data:[])].filter(p=>p.end>start&&p.start<start+2*86400)}
  }
  function tick(){
-   const g=get(),key=g.day+'-'+Math.floor(g.now/60)+'-'+version+'-'+g.mode+'-'+(g.idx?.alerts?.length||0);
+   const g=get(),key=g.day+'-'+Math.floor(g.now/60)+'-'+version+'-'+g.mode+'-'+(g.idx?.alerts?.length||0)+'-'+Number(showOnMap);
    if(key===stamp)return;
    stamp=key;
    weather=feeds.get('weather')?.data;
@@ -75,7 +75,9 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
    const w=weatherAt(weather,g.day,g.now),n=active.length+wxAlerts.length+(g.mode==='live'?g.idx?.alerts?.length||0:0);
    const badgeUI='<span>'+symbol(w,nowSky)+met(w)+'</span><b>Asistente</b>'+(n?'<i>'+n+'</i>':icon('right',14));
    if(lastUI!==badgeUI){badge.innerHTML=lastUI=badgeUI}
-   mob.signals=active.filter(p=>showMinor||p.kind!=='works'&&!p.local||p.closure);
+   mob.signals=showOnMap?active:[];
+   const roadBtn=$('trafikoaOpen');
+   if(roadBtn)roadBtn.setAttribute('aria-pressed',String(showOnMap));
    dirty();
  }
  function card(p){
@@ -124,7 +126,7 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
   const alerts=idx?.alerts||[];
   if(alerts.length)body+='<button class="contextRow" data-assistant="alerts">'+icon('bell',17)+'<span>'+alerts.length+(alerts.length===1?' aviso del servicio real':' avisos del servicio real')+'<small>Moveuskadi · Consultar detalles</small></span>'+icon('right',14)+'</button>';
   body+='<h3>Eventos y desvíos</h3>'+(agenda.map(card).join('')||'<p>Sin eventos identificados en la agenda consultada.</p>')+'<p class="fine">Selección de grandes recintos y citas locales. La afluencia es orientativa.</p>';
-  body+='<h3 id="assistantRoad">Cortes e incidencias · 24 h</h3><button class="backContext" aria-pressed="'+showMinor+'" data-assistant="minor">'+icon('layers',15)+(showMinor?'Mostrar solo avisos destacados':'Ver todas las obras y citas en el mapa')+'</button>'+ (road.map(card).join('')||'<p>'+(feeds.get('works')?.ok?'Sin avisos fechados en la capa consultada.':'Capa municipal sin datos recientes.')+'</p>');
+  body+='<h3 id="assistantRoad">Cortes e incidencias · 24 h</h3><button class="backContext" aria-pressed="'+showOnMap+'" data-assistant="map">'+icon(showOnMap?'x':'layers',15)+(showOnMap?' Ocultar incidencias del mapa':' Mostrar incidencias en el mapa')+'</button>'+ (road.map(card).join('')||'<p>'+(feeds.get('works')?.ok?'Sin avisos fechados en la capa consultada.':'Capa municipal sin datos recientes.')+'</p>');
   if(recentOnly&&!sim)body+='<p class="fine">Open Data Euskadi · Cobertura parcial de avisos recientes. Alguno puede haber finalizado.</p>';
   if(sim)body+='<p class="fine">Los sucesos recientes de Trafikoa solo afectan a los viajes en vivo.</p>';
   body+='<h3>Última consulta</h3><div class="dataState">'+[['weather',weather?.source||'Meteorología'],['weather/alerts/vg','Avisos meteo'],['works','Ayuntamiento'],['incidents',recentOnly?'Euskadi · avisos recientes':'Trafikoa'],['events/'+day,'Kulturklik']].map(([key,title])=>'<p>'+title+'<span>'+status(key)+'</span></p>').join('')+'</div><button class="backContext" data-assistant="reload">'+icon('radar',16)+' Actualizar fuentes</button><p class="fine">'+(weather?.source==='AEMET'?link('https://www.aemet.es/es/eltiempo/prediccion/municipios/horas/vitoria-gasteiz-id01059','Predicción de AEMET'):link('https://open-meteo.com/','Tiempo de Open-Meteo'))+' · '+link('https://www.euskalmet.euskadi.eus/','Euskalmet')+' · '+link('https://www.kulturklik.euskadi.eus/','Kulturklik')+'</p>';
@@ -135,7 +137,11 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
    mob.focusSignal=p;view({advisor:true,detail:p});
    cam.move({x:p.x,z:p.z,dist:990,tilt:39,...offset()})
  }
+ function setMap(on){
+   showOnMap=!!on;stamp='';tick()
+ }
  function all(section=''){
+   if(section==='road'&&!showOnMap)setMap(true);
    mob.focusSignal=null;view({advisor:true});
    if(section==='road')requestAnimationFrame(()=>$('assistantRoad')?.scrollIntoView({block:'start',behavior:'smooth'}))
  }
@@ -148,7 +154,7 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
    switch(d.assistant){
     case 'all': all();break;
     case 'forecast':import('./weather-screen.js').then(m=>m.openWeatherScreen('vg')).catch(()=>{});break;
-    case 'minor':showMinor=!showMinor;stamp='';tick();break;
+    case 'map':case 'minor':setMap(!showOnMap);break;
     case 'alerts':$('alerts').click();break;
     case 'reload':reload(true);tick();break;
     case 'plan':plan.start();break;
@@ -157,5 +163,5 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
    }
  });
  reload();
- return {lightAt:(day,time)=>sunlight(weather,day,time),tick,panel,focus,open:all,snapshot,reload,changed(s){return feeds.get('weather')?.data!==s.weather||feeds.get('weather/alerts/vg')?.data!==s.weatherAlerts||!!feeds.get('works')?.ok!==s.works||!!feeds.get('events/'+s.day)?.ok!==s.agenda||feeds.get('works')?.data?.some(p=>!s.points.some(a=>a.id===p.id)&&p.end>midnight(s.day)&&p.start<midnight(s.day)+86400)},get roadCount(){return road.length},get version(){return version}}
+ return {lightAt:(day,time)=>sunlight(weather,day,time),tick,panel,focus,open:all,setMap,snapshot,reload,changed(s){return feeds.get('weather')?.data!==s.weather||feeds.get('weather/alerts/vg')?.data!==s.weatherAlerts||!!feeds.get('works')?.ok!==s.works||!!feeds.get('events/'+s.day)?.ok!==s.agenda||feeds.get('works')?.data?.some(p=>!s.points.some(a=>a.id===p.id)&&p.end>midnight(s.day)&&p.start<midnight(s.day)+86400)},get showingOnMap(){return showOnMap},get roadCount(){return road.length},get version(){return version}}
 }

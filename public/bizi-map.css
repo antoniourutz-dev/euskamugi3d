@@ -157,14 +157,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 
 /* One touch refresh, with a separate signal state and the latest observation time. */
 #modes{gap:9px;padding:6px 12px 6px 6px;min-width:0;width:max-content;max-width:calc(100vw - 83px)}
-#modes .liveStatus{display:flex;align-items:center;justify-content:center;gap:11px;background:#d7f6eb;color:#09584f;padding:6px 12px;border:1px solid #b2e8d8;border-radius:15px;min-height:45px;text-align:left;line-height:1.16;box-shadow:0 2px 0 #b0dbd6}
+#modes .liveStatus{display:flex;align-items:center;justify-content:center;gap:9px;background:#d7f6eb;color:#09584f;padding:6px 12px;border:1px solid #b2e8d8;border-radius:15px;min-height:44px;text-align:left;line-height:1.16;box-shadow:0 2px 0 #b0dbd6}
 #modes .liveStatus:hover{filter:brightness(.97)}
+#modes .liveStatus>span:first-of-type{display:flex;flex-direction:column}
+#modes .liveStatus[data-mixed="1"]>span:first-of-type{flex-direction:row;align-items:center;gap:11px}
 .liveStatus i{display:block;width:9px;height:9px;background:#00977b;box-shadow:0 0 0 4px #0bad8a27;border-radius:50%;flex:none}
 #modes .liveStatus[data-state]:not([data-state="ready"]){background:#eaf4f6;color:#225268;border-color:#d7e9ed;box-shadow:0 2px 0 #c6dce1}
 .liveStatus:not([data-state="ready"]) i{background:#668496;box-shadow:0 0 0 4px #50738c1b}
 .liveStatus:is([data-state="none"],[data-state="offline"]) i{background:#d1710c;box-shadow:0 0 0 4px #f4c57855}
-.liveStatus b{display:block;font-size:.94rem;font-weight:900}
+.liveStatus b{display:block;font-size:.94rem;font-weight:900;font-variant-numeric:tabular-nums}
 #modes .liveStatus small{display:block;letter-spacing:0;font-size:.73rem;color:inherit;margin:2px 0 0}
+#modes .liveStatus small[hidden]{display:none!important}
+#modes .liveStatus[data-mixed="1"] small{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:.94rem;font-weight:900;font-variant-numeric:tabular-nums;color:#8a4f0a}
+#modes .liveStatus[data-mixed="1"] small::before{content:'';display:block;width:9px;height:9px;border-radius:50%;background:#e08214;box-shadow:0 0 0 4px #f4c57866;flex:none}
 .liveStatus .liveRefresh{display:grid;place-items:center}
 .liveStatus.polling .liveRefresh{animation:liveRotate .8s linear infinite}
 @keyframes liveRotate{to{transform:rotate(360deg)}}
@@ -175,7 +180,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 @media(max-width:760px),(max-height:510px){
  #modes{padding:4px 8px 4px 4px;gap:6px;max-width:calc(100vw - 82px)}
  #modes .liveStatus{padding:4px 10px;gap:8px;min-height:44px;border-radius:12px}
- .liveStatus b{font-size:.84rem}#modes .liveStatus small{font-size:.68rem}
+ .liveStatus b,#modes .liveStatus[data-mixed="1"] small{font-size:.86rem}#modes .liveStatus small{font-size:.68rem}
 }
 @media(max-width:405px){.liveStatus .liveRefresh{display:none}#modes #clock{padding-inline:6px}#modes .liveStatus{padding-inline:8px}}
 
@@ -194,12 +199,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .routeInc26 b{display:block;font-size:.84rem;color:#5e3408}
 .routeInc26 small{display:block;color:#7d5320;font-size:.75rem;margin-top:2px}
 #trafikoaOpen{margin-top:6px}
+#trafikoaOpen[aria-pressed="true"]{border-color:#e08a24;background:#fff4df;color:#6e3a04}
 #trafikoaCount{margin-left:auto;padding:2px 7px;border-radius:999px;background:#bd701b;color:white;font-size:.74rem;font-weight:700}
 #detail .noSignal{padding:10px 12px;border-radius:12px;background:#edf6f6;line-height:1.42;font-size:.88rem}
 
 #legend .tramForecast{background:#f7b347;border:2px solid #a95d16}
-#modes .liveStatus[data-state="forecast"]{background:#fff1c8;color:#82500d;border-color:#f0d48d}
-.liveStatus[data-state="forecast"] i{background:#bd701b;box-shadow:0 0 0 4px #f4c57855}
+#modes .liveStatus[data-state="forecast"]{background:#fff3d6;color:#7a4508;border-color:#f0cf84;box-shadow:0 2px 0 #e6c174}
+.liveStatus[data-state="forecast"] i{background:#e08214;box-shadow:0 0 0 4px #f4c57866}
 #modes .liveStatus[data-state="schedule"]{background:#eaf4f7;color:#1b5369;border-color:#c9e1e8}
 .liveStatus[data-state="schedule"] i{background:#1b7d94;box-shadow:0 0 0 4px #1b7d9426}
 

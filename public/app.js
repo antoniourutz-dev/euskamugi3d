@@ -581,7 +581,10 @@ function bind(){
  $('near').onclick=near;
  $('servicesOpen').onclick=()=>nearbyServices();
  $('weatherOpen').onclick=()=>import('./weather-screen.js').then(m=>m.openWeatherScreen('vg')).catch(()=>{});
- $('trafikoaOpen').onclick=()=>advisor?.open('road');
+ $('trafikoaOpen').onclick=()=>{
+  if(advisor?.showingOnMap){advisor.setMap(false);if(pick?.advisor)close(false);tell('Incidencias ocultadas del mapa.')}
+  else advisor?.open('road')
+ };
  $('mobileInfo').onclick=()=>{collapse(false);changeTab(false)};
  $('transportTab').onclick=()=>changeTab(false);$('mobTab').onclick=()=>changeTab(true);
  $('quickMob').onclick=()=>{collapse(false);changeTab(true)};
@@ -669,12 +672,12 @@ function refreshSummary(){
  const rc=advisor?.roadCount||0;
  $('trafikoaCount').textContent=rc||'';$('trafikoaCount').hidden=!rc;
  $('hour').innerHTML=hm(now)+'<small>:'+pad(Math.floor(now%60))+'</small>';
- const n=fleet.length,gps=fleet.filter(v=>v.gps).length,est=fleet.filter(v=>!v.gps).length,show=display.vehicles;
+ const n=fleet.length,show=display.vehicles;
  report(fleet,initial,!show,{off:!filter.size,otherLive:Math.max(0,allFleet.length-fleet.length)});
- setText('mobileCount',show?(gps&&est?gps+' GPS · '+est+' est.':gps?gps+' GPS':est?est+' est.':'Sin vehículos'):'Solo líneas');
- setText('numActive',!filter.size?'Sin líneas visibles':!show?'Solo líneas':gps&&est?gps+' GPS · '+est+' estimados':gps?(gps===1?'1 vehículo GPS':gps+' vehículos GPS'):est?(est===1?'1 vehículo estimado':est+' vehículos estimados'):initial?'Buscando vehículos…':'Sin vehículos en marcha');
+ setText('mobileCount',show?(n?n+' en marcha':'Sin vehículos'):'Solo líneas');
+ setText('numActive',!filter.size?'Sin líneas visibles':!show?'Solo líneas':n===1?'1 vehículo en marcha':n?n+' vehículos en marcha':initial?'Buscando vehículos…':'Sin vehículos en marcha');
  const gpsStamps=fleet.filter(v=>v.gps).map(v=>v.stamp),fcStamps=fleet.filter(v=>v.forecast).map(v=>v.stamp);
- setText('sync',!show?'Activa «Con vehículos» para verlos':!navigator.onLine?'Sin conexión':day!==local().day?'Calendario pendiente de actualizar':!n?'Consulta los horarios en las paradas':gpsStamps.length?'Última lectura GPS · '+hms(local(Math.max(...gpsStamps)).time):fcStamps.length?'Última previsión · '+hms(local(Math.max(...fcStamps)).time):'Posiciones estimadas según horario oficial');
+ setText('sync',!show?'Activa «Con vehículos» para verlos':!navigator.onLine?'Sin conexión':day!==local().day?'Calendario pendiente de actualizar':!n?'Consulta los horarios en las paradas':gpsStamps.length?'Última lectura · '+hms(local(Math.max(...gpsStamps)).time):fcStamps.length?'Última previsión · '+hms(local(Math.max(...fcStamps)).time):'Horario oficial');
  $('alerts').classList.toggle('new',!!idx?.alerts?.length);
  renderFavorites();
  refreshClips();
@@ -813,7 +816,8 @@ async function init(){
  if(Object.hasOwn(net.lines,route)){filter=new Set([route]);focusLine(route);lineState()}
  if(Object.hasOwn(kinds,layer))list(layer);
  else if(layer==='air'||layer==='rail')spot(layer);
- else if(layer==='weather'||layer==='incident')$('advisor').click();
+ else if(layer==='weather')$('advisor').click();
+ else if(layer==='incident')advisor.open('road');
  if(mob.items.get(cameraId)?.kind==='camera')place(cameraId);
  window.addEventListener('pagehide',disposeCamera);
  document.addEventListener('visibilitychange',()=>syncCameras());

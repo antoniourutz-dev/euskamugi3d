@@ -613,7 +613,7 @@ test('Estado GPS honesto (Solo horarios, otras líneas vivas) y cobertura inicia
  assert.ok(mainKeys('bi').includes('A3247')&&mainKeys('bi').includes('A3115')&&mainKeys('bi').includes('L1'));
  assert.ok(mainKeys('ss').includes('33')&&mainKeys('ss').includes('13'));
 
- const makeEl=()=>({dataset:{},textContent:'',title:'',attrs:{},classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v}});
+ const makeEl=()=>({dataset:{},textContent:'',title:'',hidden:false,attrs:{},classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v}});
  const els={live:makeEl(),liveLabel:makeEl(),liveReading:makeEl()};
  const prevDoc=globalThis.document;
  try{
@@ -622,15 +622,16 @@ test('Estado GPS honesto (Solo horarios, otras líneas vivas) y cobertura inicia
   update([],false,false,{scheduleOnly:true});
   assert.equal(els.live.dataset.state,'schedule');
   assert.equal(els.liveLabel.textContent,'Solo horarios');
-  assert.equal(els.liveReading.textContent,'Sin GPS del operador');
+  assert.equal(els.liveReading.hidden,true);
 
   update([],false,false,{off:true});
   assert.equal(els.live.dataset.state,'hidden');
-  assert.equal(els.liveLabel.textContent,'Líneas apagadas');
+  assert.equal(els.liveLabel.textContent,'Sin líneas');
 
   update([],false,false,{scheduleOnly:false,otherLive:17});
   assert.equal(els.live.dataset.state,'none');
-  assert.equal(els.liveReading.textContent,'17 en otras líneas')
+  assert.equal(els.liveReading.textContent,'17 en otras');
+  assert.equal(els.liveReading.hidden,false)
  }finally{
   if(prevDoc===undefined)delete globalThis.document;else globalThis.document=prevDoc
  }
@@ -679,9 +680,9 @@ test('Modo híbrido GPS + estimados por horario: position(), advanceEstimated(),
  assert.equal(scheduledAt({...vgTrip,g:{x:0,z:100,d:100,stamp:now}},400,now),null,'nunca pisa un viaje con GPS real')
 });
 
-test('liveStatus() y la UI diferencian GPS (verde) vs Estimado por horario (ámbar)',()=>{
+test('Indicador compacto por puntos verde/naranja e incidencias bajo demanda en Vitoria',()=>{
  const now=Date.now()/1000;
- const makeEl=()=>({dataset:{},textContent:'',title:'',attrs:{},classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v}});
+ const makeEl=()=>({dataset:{},textContent:'',title:'',hidden:false,attrs:{},classList:{add(){},remove(){}},setAttribute(k,v){this.attrs[k]=v}});
  const els={live:makeEl(),liveLabel:makeEl(),liveReading:makeEl()};
  const prevDoc=globalThis.document;
  try{
@@ -691,15 +692,26 @@ test('liveStatus() y la UI diferencian GPS (verde) vs Estimado por horario (ámb
   const estV={uid:'e1',gps:false,estimated:true,scheduled:true,x:30,z:40};
   const estV2={uid:'e2',gps:false,estimated:true,scheduled:true,x:50,z:60};
 
+  update([gpsV],false,false);
+  assert.equal(els.live.dataset.state,'ready');
+  assert.equal(els.live.dataset.mixed,'');
+  assert.equal(els.liveLabel.textContent,'1');
+  assert.equal(els.liveReading.hidden,true);
+
   update([gpsV,estV],false,false);
   assert.equal(els.live.dataset.state,'ready');
-  assert.equal(els.liveLabel.textContent,'En directo');
-  assert.match(els.liveReading.textContent,/1 GPS · 1 est\./);
+  assert.equal(els.live.dataset.mixed,'1');
+  assert.equal(els.liveLabel.textContent,'1');
+  assert.equal(els.liveReading.textContent,'1');
+  assert.equal(els.liveReading.hidden,false);
+  assert.match(els.live.title,/1 con GPS.*1 estimado/);
 
   update([estV,estV2],false,false);
   assert.equal(els.live.dataset.state,'forecast');
-  assert.equal(els.liveLabel.textContent,'Estimado · horario');
-  assert.equal(els.liveReading.textContent,'2 vehículos · sin GPS');
+  assert.equal(els.live.dataset.mixed,'');
+  assert.equal(els.liveLabel.textContent,'2');
+  assert.equal(els.liveReading.hidden,true);
+  assert.match(els.live.title,/2 estimados/)
  }finally{
   if(prevDoc===undefined)delete globalThis.document;else globalThis.document=prevDoc
  }
@@ -708,6 +720,12 @@ test('liveStatus() y la UI diferencian GPS (verde) vs Estimado por horario (ámb
   assert.match(html,/class="tramForecast"><\/i>Estimado/,page);
   assert.match(html,/class="gps"><\/i>GPS/,page)
  }
+ const ov=read('public/overlay.js','utf8');
+ assert.doesNotMatch(ov,/· Est\./,'las etiquetas 3D usan punto verde/naranja sin texto redundante');
+ const asst=read('public/assistant.js','utf8');
+ assert.match(asst,/showOnMap=false/);
+ assert.match(asst,/mob\.signals=showOnMap\?active:\[\]/);
+ assert.doesNotMatch(asst,/p\.closure\)/,'no debe fijar cierres en el mapa por defecto');
  const sky=read('public/sky26.js','utf8');
  assert.match(sky,/advanceEstimated/);
  assert.match(sky,/estimated:!!v\.estimated/)
