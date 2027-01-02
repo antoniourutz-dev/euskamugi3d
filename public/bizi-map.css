@@ -204,6 +204,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 #detail .noSignal{padding:10px 12px;border-radius:12px;background:#edf6f6;line-height:1.42;font-size:.88rem}
 
 #legend .tramForecast{background:#f7b347;border:2px solid #a95d16}
+.dot27{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle;flex:none}
+.dot27.gps{background:#0a947b}
+.dot27.est{background:#e08214}
 #modes .liveStatus[data-state="forecast"]{background:#fff3d6;color:#7a4508;border-color:#f0cf84;box-shadow:0 2px 0 #e6c174}
 .liveStatus[data-state="forecast"] i{background:#e08214;box-shadow:0 0 0 4px #f4c57866}
 #modes .liveStatus[data-state="schedule"]{background:#eaf4f7;color:#1b5369;border-color:#c9e1e8}

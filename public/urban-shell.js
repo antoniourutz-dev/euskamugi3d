@@ -17,15 +17,7 @@ export function urbanShell({fold,localPlan,edit,map,select,openLayer,showFleet})
  $('help').onclick=$('info').onclick=()=>modal('Controles del mapa',
   '<p>Arrastra con un dedo para mover el plano. Separa o junta dos dedos para ampliar o alejar. Gira con dos dedos o con las flechas de la brújula. Pulsa N para volver al norte.</p>'+
   '<h3>Seguir un vehículo</h3><p>Toca su etiqueta. Con un dedo puedes girar e inclinar la cámara, con dos puedes cambiar el encuadre. Pulsa Recentrar para volver al vehículo.</p>'+
-  '<h3>Transporte</h3><p>Ocultar apaga un grupo completo. Mostrar lo enciende y Solo deja visible ese grupo. Toca su nombre para elegir líneas. El mapa muestra únicamente posiciones recientes publicadas. Pulsa el indicador superior para actualizar. Los horarios de cada parada se consultan aunque falte la localización. Las personas en 3D son ilustrativas.</p>');
- $('sights').onclick=()=>{
-  const places=highlights.filter(p=>p.c===city);
-  modal(codes[city]+' en 3D','<div class="cityPlaces">'+places.map((p,i)=>'<button data-idx="'+i+'">'+icon('pin',17)+esc(p.name)+'</button>').join('')+'</div>');
-  $('modalBody').querySelector('.cityPlaces').onclick=e=>{
-   const b=e.target.closest('button');if(!b)return;
-   details.close();const p=places[+b.dataset.idx];select({...p,spot:p.name})
-  }
- };
+  '<h3>Transporte</h3><p>Ocultar apaga un grupo completo. Mostrar lo enciende y Solo deja visible ese grupo. Toca su nombre para elegir líneas. El mapa muestra posiciones GPS (verde) y estimadas por horario (naranja). Pulsa el indicador superior para actualizar. Los horarios de cada parada se consultan siempre. Las personas en 3D son ilustrativas.</p>');
  $('shortcuts').onclick=e=>{
   const id=e.target.closest('[data-hub]')?.dataset.hub;
   if(!id)return;

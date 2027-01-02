@@ -18,6 +18,7 @@ import {gpsMotion,advanceEstimated} from '../public/gps-motion.js';
 import {scheduledAt} from '../public/realtime.js';
 import {imprecise,mapImprecise} from '../public/map-position.js';
 import {parseEuskalmetAlerts} from '../public/weather-alerts.js';
+import {weatherMood,weatherArt,tempSparkline} from '../public/weather-art.js';
 import {layers as metroLayers,readLayer,filterLayer} from '../public/layers28.js';
 import {kinds as vgKinds} from '../public/mobility.js';
 
@@ -729,6 +730,37 @@ test('Indicador compacto por puntos verde/naranja e incidencias bajo demanda en 
  const sky=read('public/sky26.js','utf8');
  assert.match(sky,/advanceEstimated/);
  assert.match(sky,/estimated:!!v\.estimated/)
+});
+
+test('weather-art.js genera ilustraciones únicas y curva horaria, sin aviso aproximado ni botón #sights',()=>{
+ assert.equal(weatherMood({code:0},false),'clear');
+ assert.equal(weatherMood({code:0},true),'night');
+ assert.equal(weatherMood({code:2},false),'partly');
+ assert.equal(weatherMood({code:3},false),'overcast');
+ assert.equal(weatherMood({code:63,mm:2.4},false),'rain');
+ assert.equal(weatherMood({code:95},false),'storm');
+ assert.equal(weatherMood({code:73},false),'snow');
+
+ const svgA=weatherArt({code:0},48,false),svgB=weatherArt({code:0},48,false);
+ assert.match(svgA,/^<svg class="wxArt"/);
+ assert.notEqual(svgA,svgB,'cada icono usa IDs de gradiente únicos para evitar colisiones SVG');
+
+ const chart=tempSparkline([
+  {h:15,temp:9,prob:50},{h:16,temp:8,prob:55},{h:17,temp:8,prob:48},{h:18,temp:7,prob:38},{h:19,temp:7,prob:30}
+ ],15,true);
+ assert.match(chart,/class="wxChart"/);
+ assert.match(chart,/Ahora/);
+ assert.match(chart,/9°/);
+ assert.equal(tempSparkline([{h:15,temp:9}],15,true),'');
+
+ const app=read('public/app.js','utf8');
+ assert.doesNotMatch(app,/Ubicación aproximada a partir/);
+ assert.doesNotMatch(app,/\$\('sights'\)/);
+ for(const page of ['public/mapa.html','public/viaje.html']){
+  assert.doesNotMatch(read(page,'utf8'),/id="sights"/,page)
+ }
+ assert.match(read('public/weather-screen.css','utf8'),/#weatherScreen \.wxBody>\*\{flex:none\}/);
+ assert.ok(swSource().includes('/weather-art.js'),'SW incluye /weather-art.js')
 });
 
 

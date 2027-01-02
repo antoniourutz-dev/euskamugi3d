@@ -5,13 +5,17 @@ import {codes} from './territory.js';
 import {weatherName} from './context.js';
 import {formatWeatherAlert} from './weather-alerts.js';
 import {fetchAir,fetchPollen,formatAirSummary,formatPollenSummary} from './env-data.js';
+import {weatherMood,weatherArt,tempSparkline} from './weather-art.js';
 
 const CITIES=['vg','bi','ss'];
 const forecastCache=new Map();
 
-const skyIcon=w=>w?.code===0?'sun':w?.mm>0.1||w?.code>=51?'rain':'cloud';
 const deg=v=>Number.isFinite(v)?Math.round(v)+'°':'—';
 const unit=(v,u)=>Number.isFinite(v)?Math.round(v)+u:'—';
+const hourOf=(hhmm,fallback)=>{
+ const m=/^(\d{1,2}):(\d{2})/.exec(hhmm||'');
+ return m?Number(m[1])+Number(m[2])/60:fallback
+};
 
 function dayLabel(dateStr,index){
  if(index===0)return {title:'Hoy',sub:dateStr.slice(8)+'/'+dateStr.slice(5,7)};
@@ -98,68 +102,83 @@ export function openWeatherScreen(initialCity='vg'){
   const span=Math.max(1,weekMax-weekMin);
 
   const cur=isToday&&d.current?d.current:null;
+  const riseH=hourOf(day.rise,8),setH=hourOf(day.set,18.5);
+  const isNight=!!cur&&(cur.h<riseH||cur.h>=setH);
   const heroCode=cur?cur:{code:day.code,mm:day.mm};
-  const rainy=(cur?.mm||0)>0.1||(cur?.code??day.code)>=51;
+  const mood=weatherMood(heroCode,isNight);
   const heroTitle=isToday?'Ahora en '+codes[city]:dayLabel(day.date,selectedIndex).title+' · '+dayLabel(day.date,selectedIndex).sub;
   const condText=day.euskalmetSummary||weatherName(heroCode);
   const alertHTML=(d.alerts||[]).length?`<section class="wxAlerts" aria-label="Avisos meteorológicos oficiales">${d.alerts.map(a=>`<div class="wxAlert" data-level="${esc(a.level)}"><b>${icon('warning',16)} ${esc(formatWeatherAlert(a))}</b>${a.description?`<small>${esc(a.description.replace(/^-\s+/,''))}</small>`:''}${a.url?`<small><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">Boletín oficial ↗</a></small>`:''}</div>`).join('')}</section>`:'';
 
   const bulletinParts=[day.euskalmetText,day.euskalmetWind&&!day.euskalmetText?.includes(day.euskalmetWind)?day.euskalmetWind:''].filter(Boolean);
-  const bulletinHTML=bulletinParts.length?`<div class="wxBulletin"><small>Boletín oficial · Euskalmet</small><p>${esc(bulletinParts.join(' '))}</p></div>`:'';
+  const bulletinHTML=bulletinParts.length?`<article class="wxBulletin"><div class="wxBulHead">${icon('radar',15)}<span>Boletín oficial · Euskalmet</span></div><p>${esc(bulletinParts.join(' '))}</p></article>`:'';
 
   const nowH=d.current?.h??0;
   const hoursList=(day.hours||[]).filter(h=>!isToday||h.h>=nowH);
   const shownHours=hoursList.length?hoursList:(day.hours||[]);
+  const gustVal=cur?.gust??day.gustMax;
 
   body.innerHTML=`
    ${alertHTML}
-   <article class="wxHero${rainy?' rainy':''}">
+   <article class="wxHero" data-mood="${mood}">
     <div class="wxHeroTop">
      <div class="wxMain">
-      ${icon(skyIcon(heroCode),46)}
-      <div>
-       <div class="wxTemp">${cur?deg(cur.temp):deg(day.max)}</div>
-      </div>
+      <div class="wxArtStage">${weatherArt(heroCode,68,isNight)}</div>
+      <div class="wxTemp">${cur?deg(cur.temp):deg(day.max)}</div>
       <div class="wxCond">
        <b>${esc(condText)}</b>
-       <small>${esc(heroTitle)} · Mín ${deg(day.min)} / Máx ${deg(day.max)}</small>
+       <small>${esc(heroTitle)}</small>
+       <span class="wxRangePill">Mín ${deg(day.min)} · Máx ${deg(day.max)}</span>
       </div>
      </div>
-     ${day.rise&&day.set?`<div class="wxSun"><span>${icon('sunrise',16)} ${esc(day.rise)}</span><span>${icon('sunset',16)} ${esc(day.set)}</span></div>`:''}
+     ${day.rise&&day.set?`<div class="wxSun"><span>${icon('sunrise',15)} ${esc(day.rise)}</span><span>${icon('sunset',15)} ${esc(day.set)}</span></div>`:''}
     </div>
     <div class="wxMetrics">
      <div><span>${isToday?'Lluvia ahora':'Lluvia total'}</span><b>${cur?(cur.mm!=null?cur.mm+' mm':'—'):(day.mm!=null?day.mm+' mm':'—')}</b></div>
      <div><span>Prob. lluvia</span><b>${unit(cur?.prob??day.prob,' %')}</b></div>
      <div><span>Viento</span><b>${unit(cur?.wind??day.windMax,' km/h')}</b></div>
-     <div><span>Rachas máx.</span><b>${unit(cur?.gust??day.gustMax,' km/h')}</b></div>
+     <div${Number(gustVal)>=55?' class="wxWarnMetric"':''}><span>Rachas máx.</span><b>${unit(gustVal,' km/h')}</b></div>
     </div>
-    ${bulletinHTML}
    </article>
-   <h3 class="wxSecTitle">${isToday?'Evolución por horas · Hoy':'Por horas · '+esc(dayLabel(day.date,selectedIndex).title)}<small>Hora local</small></h3>
-   <div class="wxHours" role="list">
-    ${shownHours.map(h=>`<div class="wxHour${isToday&&h.h===nowH?' now':''}" role="listitem">
-     <span>${isToday&&h.h===nowH?'Ahora':String(h.h).padStart(2,'0')+':00'}</span>
-     ${icon(skyIcon(h),20)}
-     <b>${deg(h.temp)}</b>
-     <em>${h.prob!=null?Math.round(h.prob)+' %':h.mm!=null?h.mm+' mm':'—'}</em>
-     <small>${h.wind!=null?Math.round(h.wind)+' km/h':''}</small>
-    </div>`).join('')}
-   </div>
-   <h3 class="wxSecTitle">Próximos ${days.length} días<small>Toca un día para ver detalle</small></h3>
-   <div class="wxDays" role="group" aria-label="Previsión diaria">
-    ${days.map((item,i)=>{
-     const lbl=dayLabel(item.date,i);
-     const left=((item.min-weekMin)/span*100).toFixed(1);
-     const width=Math.max(8,((item.max-item.min)/span*100)).toFixed(1);
-     return `<button type="button" class="wxDay" data-day="${i}" aria-pressed="${i===selectedIndex}">
-      <span class="wxDayName"><b>${esc(lbl.title)}</b><small>${esc(item.euskalmetSummary||weatherName({code:item.code,mm:item.mm}))}</small></span>
-      ${icon(skyIcon(item),20)}
-      <span class="wxRainTag">${item.prob!=null?item.prob+' %':item.mm!=null?item.mm+' mm':'—'}</span>
-      <span class="wxBarWrap"><span>${deg(item.min)}</span><i class="wxBarTrack"><i class="wxBarFill" style="left:${left}%;width:${width}%"></i></i><strong>${deg(item.max)}</strong></span>
-      <span class="wxGust">${item.gustMax!=null?item.gustMax+' km/h':''}</span>
-     </button>`
-    }).join('')}
-   </div>
+   <section class="wxSection">
+    <h3 class="wxSecTitle">${isToday?'Evolución por horas · Hoy':'Por horas · '+esc(dayLabel(day.date,selectedIndex).title)}<small>Temperatura y prob. lluvia</small></h3>
+    ${tempSparkline(shownHours,nowH,isToday)}
+    <div class="wxHours" role="list">
+     ${shownHours.map(h=>{
+      const hNight=h.h<riseH||h.h>=setH;
+      const prob=Math.max(0,Math.min(100,Math.round(Number(h.prob)||0)));
+      return `<div class="wxHour${isToday&&h.h===nowH?' now':''}" role="listitem">
+       <span>${isToday&&h.h===nowH?'Ahora':String(h.h).padStart(2,'0')+':00'}</span>
+       ${weatherArt(h,30,hNight)}
+       <b>${deg(h.temp)}</b>
+       <i class="wxRainMini" aria-hidden="true"><i style="width:${prob}%"></i></i>
+       <em>${h.prob!=null?prob+' %':h.mm!=null?h.mm+' mm':'—'}</em>
+       <small>${h.wind!=null?Math.round(h.wind)+' km/h':''}</small>
+      </div>`
+     }).join('')}
+    </div>
+   </section>
+   ${bulletinHTML}
+   <section class="wxSection">
+    <h3 class="wxSecTitle">Próximos ${days.length} días<small>Toca un día para ver horas</small></h3>
+    <div class="wxDays" role="group" aria-label="Previsión diaria">
+     ${days.map((item,i)=>{
+      const lbl=dayLabel(item.date,i);
+      const left=((item.min-weekMin)/span*100).toFixed(1);
+      const width=Math.max(8,((item.max-item.min)/span*100)).toFixed(1);
+      const nowDot=i===0&&cur&&Number.isFinite(cur.temp)?`<i class="wxNowDot" style="left:${Math.max(2,Math.min(98,(cur.temp-weekMin)/span*100)).toFixed(1)}%"></i>`:'';
+      const rainHi=(item.prob??0)>=20||(item.mm??0)>=0.5;
+      const gustHi=(item.gustMax??0)>=60;
+      return `<button type="button" class="wxDay" data-day="${i}" aria-pressed="${i===selectedIndex}">
+       <span class="wxDayName"><b>${esc(lbl.title)}</b><small>${esc(item.euskalmetSummary||weatherName({code:item.code,mm:item.mm}))}</small></span>
+       ${weatherArt(item,30,false)}
+       <span class="wxRainTag${rainHi?' wet':''}">${item.prob!=null?item.prob+' %':item.mm!=null?item.mm+' mm':'—'}</span>
+       <span class="wxBarWrap"><span>${deg(item.min)}</span><i class="wxBarTrack"><i class="wxBarFill" style="left:${left}%;width:${width}%"></i>${nowDot}</i><strong>${deg(item.max)}</strong></span>
+       <span class="wxGust${gustHi?' strong':''}">${item.gustMax!=null?item.gustMax+' km/h':''}</span>
+      </button>`
+     }).join('')}
+    </div>
+   </section>
    ${renderEnv()}`
  }
 

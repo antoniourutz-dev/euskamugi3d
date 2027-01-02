@@ -5,14 +5,52 @@
 #advisor i{border-radius:8px;justify-content:center;min-width:20px;height:20px;background:#ffca88;color:#975011;font-size:.75rem;font-style:normal;padding-inline:4px}
 #advisor>svg{color:var(--mint)}
 body.planning #advisor,body.inspect #advisor{display:none}
-.contextHero,.advice{background:linear-gradient(140deg,#e2f7ef,#f7fcfb 85%);border:1px solid #cbdfe1;border-radius:14px;padding:13px 15px}
+.contextHero,.advice{background:linear-gradient(140deg,#e2f7ef,#f7fcfb 85%);border:1px solid #cbdfe1;border-radius:16px;padding:13px 15px}
 .contextHero b{font-size:1.04rem;letter-spacing:-.02em}
 .contextHero small{margin-top:5px;color:#4a6977;font-size:.82rem}
 .contextHero svg{color:#975011}
+.contextHero.weatherHero{
+ position:relative;overflow:hidden;padding:15px 16px 12px;color:#fffefa;border-color:#0e384b2e;
+ background:linear-gradient(135deg,#144960 0%,#236d84 56%,#4496a5 100%);
+ box-shadow:0 8px 22px #0f364928,0 3px 0 #0d3242
+}
+.contextHero.weatherHero::before{
+ content:'';position:absolute;width:180px;height:180px;right:-48px;top:-74px;border-radius:50%;
+ background:radial-gradient(circle,rgba(255,240,180,.26) 0%,transparent 70%);pointer-events:none
+}
+.contextHero.weatherHero[data-mood="clear"]{background:linear-gradient(135deg,#0b6b88 0%,#1794b0 52%,#4ec6b8 100%)}
+.contextHero.weatherHero[data-mood="partly"]{background:linear-gradient(135deg,#115d7a 0%,#2387a2 55%,#56b3b3 100%)}
+.contextHero.weatherHero[data-mood="drizzle"],.contextHero.weatherHero[data-mood="rain"]{background:linear-gradient(135deg,#103952 0%,#1c5878 54%,#2f7c98 100%)}
+.contextHero.weatherHero[data-mood="storm"]{background:linear-gradient(135deg,#0f263e 0%,#1c3f5e 56%,#315a78 100%)}
+.contextHero.weatherHero[data-mood="night"],.contextHero.weatherHero[data-mood="night-cloud"]{background:linear-gradient(135deg,#0a2033 0%,#143955 56%,#215673 100%)}
+.contextHero.weatherHero>*{position:relative;z-index:1}
+.weatherHero .whTop{display:flex;align-items:center;gap:11px}
+.weatherHero .whArt{
+ width:54px;height:54px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+ display:grid;place-items:center;flex:none
+}
+.weatherHero .whTemp{font-size:2.35rem;font-weight:900;line-height:1;letter-spacing:-.04em;color:#fffefa;font-variant-numeric:tabular-nums}
+.weatherHero .whInfo{display:flex;flex-direction:column;min-width:0;gap:2px}
+#detail .weatherHero .whInfo b{font-size:1.02rem;font-weight:850;color:#fffefa;line-height:1.16}
+#detail .weatherHero .whInfo small{margin:0;color:rgba(255,254,250,.88);font-size:.77rem;font-weight:650}
 .contextHero .sky{justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid #d9e8e9;font-size:.72rem;color:var(--muted)}
 .sky span{color:var(--ink);font-weight:750;font-size:.8rem}
-.horizon{display:grid;grid-template-columns:repeat(5,1fr);margin:12px 0 0;text-align:center}
-.horizon span{font-size:.73rem;color:#4a6977}.horizon b{display:block;color:#143e53;margin-top:4px;font-size:.9rem}.horizon small{font-size:.72rem;color:#176681}
+#detail .weatherHero .sky{border-top-color:rgba(255,255,255,.22);color:rgba(255,254,250,.8)}
+#detail .weatherHero .sky span{color:#fffefa;font-variant-numeric:tabular-nums}
+#detail .weatherHero .sky svg{color:#ffcf66}
+#detail .weatherHero .sky em{font-style:normal;font-weight:700}
+.horizon{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:11px 0 4px;text-align:center}
+.horizon span{
+ display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 3px 7px;
+ border-radius:13px;border:1px solid #d4e7ea;background:#f7fcfc;font-size:.71rem;color:#4a6977
+}
+.horizon span.now{background:linear-gradient(180deg,#ddf8ef 0%,#f2fcf9 100%);border-color:#53d2b0;box-shadow:0 2px 0 #9ee3cf}
+.horizon em{font-style:normal;font-size:.71rem;font-weight:800;color:#456877;font-variant-numeric:tabular-nums}
+.horizon span.now em{color:#006958}
+.horizon b{display:block;color:#0f3547;margin:0;font-size:.92rem;font-weight:900;font-variant-numeric:tabular-nums}
+.horizon .hRain{display:block;width:30px;height:3.5px;border-radius:999px;background:#dceef2;overflow:hidden}
+.horizon .hRain i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#0284c7)}
+#detail .horizon small{font-size:.69rem;font-weight:800;color:#0e6f94;font-variant-numeric:tabular-nums}
 .contextRow{width:100%;text-align:left;justify-content:flex-start;padding:11px 1px;border-bottom:1px solid var(--border);font-size:.84rem;line-height:1.4;gap:10px}
 .contextRow span{flex:1;overflow-wrap:anywhere}
 .contextRow i{background:#ffe9e8;color:#975011;width:32px;height:32px;border-radius:10px;display:grid;place-items:center}

@@ -473,13 +473,12 @@ function renderPanel(force=false){
    }else{
      const {t,i,hold}=v;
      const next=net.stops[t.points[i][0]];
-     head+='<small>'+(v.forecast?'Posición estimada · Euskotren (sin GPS)':!v.gps?'Posición estimada · Horario oficial (sin GPS)':'Posición publicada · '+esc(t.g?.source||'Operador'))+'</small>';
+     head+='<small><i class="dot27 '+(v.gps?'gps':'est')+'"></i>'+(v.forecast?'Estimado · Euskotren':!v.gps?'Estimado · Horario oficial':'GPS · '+esc(t.g?.source||'Operador'))+'</small>';
      body='<div class="nextCall"><small>'+(hold?'En parada':'Próxima parada')+'</small><button class="big" data-sid="'+esc(next.id)+'">'+esc(next.name)+'</button></div>';
      body+=metric(hold?'Salida prevista':'Llegada prevista',v.eta<now-60?'Sin confirmar':hms(v.eta)+' · '+arrivals(v.eta));
      body+=metric('Desvío horario',delayText(v.delay));
      if(v.gps)body+=metric('Lectura GPS',hms(local(t.g.stamp).time)+(t.g.pos.speed!=null?' · '+Math.round(t.g.pos.speed*3.6)+' km/h':''));
-     if(v.forecast)body+=metric('Previsión recibida',hms(local(v.stamp).time))+'<p class="warn">Ubicación aproximada a partir de las previsiones de paso de Euskotren. No es una coordenada GPS.</p>';
-     else if(!v.gps)body+='<p class="warn">Ubicación aproximada a partir del horario oficial. Este vehículo no envía coordenadas GPS ahora.</p>';
+     if(v.forecast)body+=metric('Previsión recibida',hms(local(v.stamp).time));
      body+=(follow?'<div class="followActions"><button type="button" data-center-vehicle>'+icon('focus',17)+'Recentrar</button><button type="button" data-follow="1">Dejar de seguir</button></div><small class="followHint">Arrastra para girar y usa la rueda o pellizca para acercarte.</small>':'<button class="action" data-follow="1">'+icon('focus',18)+'Seguir vehículo</button>');
      if(t.diverted)body+='<p class="warn">'+esc(t.diverted)+' · Hay paradas suspendidas. Se representa el trazado habitual.</p>';
      body+=relatedAlerts(next,pick.k,t);
@@ -664,7 +663,6 @@ function bind(){
   leave(){collapse(compact());home();refreshClips()}
  });
  advisor=assistant({get:()=>({mode,day,now,net,idx,pick}),hm,cam,mob,dirty,view:openPanel,plan,offset});
- $('sights').onclick=()=>showModal('Vitoria en 3D','<p>Elige un lugar para verlo de cerca. Arrastra con el botón derecho o gira con dos dedos para recorrer el exterior.</p><div id="sightList">'+city.models.map(m=>dir.row(dir.get(m.id))).join('')+'</div>');
  keys=controls(cam,{hit:(...args)=>map.hit(...args)},{pick:select,reset,dirty,tracking:()=>follow,recenter,describe,close,search:openSearch,tell,choose:(x,y)=>plan.mapClick(x,y,map.hit(x,y))});
 }
 function refreshSummary(){

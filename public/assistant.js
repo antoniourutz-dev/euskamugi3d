@@ -4,6 +4,7 @@ import {esc} from './directory.js';
 import {local} from './realtime.js';
 import {icon,lineLabel} from './icons.js';
 import {activeWeatherAlerts,formatWeatherAlert,madridToEpoch} from './weather-alerts.js';
+import {weatherMood,weatherArt} from './weather-art.js';
 const $=id=>document.getElementById(id);
 const short=d=>d.slice(6)+'/'+d.slice(4,6);
 const link=(url,title)=>url?'<a class="source" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(title)+' ↗</a>':'';
@@ -114,14 +115,15 @@ export function assistant({get,hm,cam,mob,dirty,view,plan,offset}){
     return {head,body}
   }
   const head='<div class="frow">'+icon('radar',16)+' Vitoria-Gasteiz · '+short(day)+'</div><h2>Asistente de movilidad</h2><small>'+(sim?'Simulación':'Hora local')+' · '+hm(now)+' · '+sky.part+'</small>';
-  let body='<div class="contextHero"><div>'+symbol(hour,sky)+'<b>'+met(hour)+' '+weatherName(hour)+'</b></div>';
-  if(hour)body+='<small>'+[hour.prob!=null?hour.prob+' % de precipitación':hour.mm!=null?rain(hour)+' de precipitación':'',hour.wind!=null?'Viento de '+Math.round(hour.wind)+' km/h':''].filter(Boolean).join(' · ')+'</small>';
-  else body+='<small>Se comparan horarios y avisos disponibles.</small>';
-  body+='<div class="sky"><span>'+icon('sunrise',17)+hm(sky.rise)+'</span><span>'+icon('sunset',17)+hm(sky.set)+'</span>'+(sky.approx?'Aprox.':'Hora local')+'</div></div>';
+  const isNight=sky.light<.2;
+  const mood=weatherMood(hour,isNight);
+  const metaLine=hour?[hour.prob!=null?hour.prob+' % lluvia':hour.mm!=null?rain(hour)+' lluvia':'',hour.wind!=null?'Viento '+Math.round(hour.wind)+' km/h':''].filter(Boolean).join(' · '):'Se comparan horarios y avisos disponibles.';
+  let body='<div class="contextHero weatherHero" data-mood="'+mood+'"><div class="whTop"><div class="whArt">'+weatherArt(hour,52,isNight)+'</div><div class="whTemp">'+(met(hour)||'–')+'</div><div class="whInfo"><b>'+weatherName(hour)+'</b><small>'+metaLine+'</small></div></div>';
+  body+='<div class="sky"><span>'+icon('sunrise',15)+hm(sky.rise)+'</span><span>'+icon('sunset',15)+hm(sky.set)+'</span><em>'+(sky.approx?'Aprox.':'Hora local')+'</em></div></div>';
   if(wxAlerts.length)body+=wxAlerts.map(a=>`<div class="wxAlert" data-level="${esc(a.level)}"><b>${icon('warning',16)} ${esc(formatWeatherAlert(a))}</b>${a.description?`<small>${esc(a.description)}</small>`:''}${a.url?'<small>'+link(a.url,'Boletín oficial')+'</small>':''}</div>`).join('');
   const hours=Array.from({length:5},(_,i)=>Math.floor(now/3600)*3600+i*3600);
-  if(hour)body+='<div class="horizon">'+hours.map(t=>{const w=weatherAt(weather,day,t);return '<span>'+hm(t)+'<b>'+(met(w)||'–')+'</b><small>'+rain(w)+'</small></span>'}).join('')+'</div>';
-  body+='<button type="button" class="wxOpenBtn" data-assistant="forecast" aria-haspopup="dialog">'+icon('cloud',17)+'Previsión 7 días · Euskalmet</button>';
+  if(hour)body+='<div class="horizon">'+hours.map((t,i)=>{const w=weatherAt(weather,day,t);const hNight=t<sky.rise||t>=sky.set;const p=Math.max(0,Math.min(100,Math.round(Number(w?.prob)||0)));return '<span'+(i===0?' class="now"':'')+'><em>'+(i===0?'Ahora':hm(t))+'</em>'+weatherArt(w,24,hNight)+'<b>'+(met(w)||'–')+'</b><i class="hRain"><i style="width:'+p+'%"></i></i><small>'+rain(w)+'</small></span>'}).join('')+'</div>';
+  body+='<button type="button" class="wxOpenBtn" data-assistant="forecast" aria-haspopup="dialog">'+icon('cloud',17)+'Previsión 7 días · Euskalmet'+icon('right',15)+'</button>';
   body+='<button class="action" data-assistant="plan">'+icon('directions',17)+' Cuándo salir y cómo ir</button>';
   const alerts=idx?.alerts||[];
   if(alerts.length)body+='<button class="contextRow" data-assistant="alerts">'+icon('bell',17)+'<span>'+alerts.length+(alerts.length===1?' aviso del servicio real':' avisos del servicio real')+'<small>Moveuskadi · Consultar detalles</small></span>'+icon('right',14)+'</button>';
